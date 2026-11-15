@@ -1,0 +1,1903 @@
+# Translation template for As the Crow Flies.
+# This file is distributed under the same license as the As the Crow Flies plugin (GPLv2 or later).
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: as-the-crow-flies 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-21 15:26-0500\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: includes/class-activator.php:314
+msgid "The bundled postal code file is missing."
+msgstr ""
+
+#: includes/class-activator.php:385
+msgid ""
+"PHP ZipArchive extension is required to read a .zip file. Upload the "
+"extracted .txt file instead."
+msgstr ""
+
+#: includes/class-activator.php:389
+msgid "Could not open the zip file."
+msgstr ""
+
+#: includes/class-activator.php:404
+msgid "Could not find the postal code file inside the zip."
+msgstr ""
+
+#: includes/class-activator.php:490
+msgid "Could not write temporary zip file."
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: includes/class-activator.php:512
+#, php-format
+msgid "Census server returned HTTP %d."
+msgstr ""
+
+#: includes/class-activator.php:518
+msgid "PHP ZipArchive extension is required to extract the Census file."
+msgstr ""
+
+#: includes/class-activator.php:524
+msgid "Could not open the downloaded zip file."
+msgstr ""
+
+#: includes/class-activator.php:537
+msgid "Could not find the TSV file inside the Census zip."
+msgstr ""
+
+#: includes/class-activator.php:564 includes/class-activator.php:592
+msgid "The file inside the zip is missing or too large."
+msgstr ""
+
+#: includes/class-activator.php:577
+msgid "Could not write a temporary file."
+msgstr ""
+
+#: includes/class-activator.php:639
+msgid "Could not identify lat/lng columns in the uploaded file."
+msgstr ""
+
+#: includes/class-activator.php:732
+msgid "The import failed while saving, so the existing postal codes were kept."
+msgstr ""
+
+#: includes/class-activator.php:736
+msgid "No valid rows found in the uploaded file."
+msgstr ""
+
+#: includes/class-admin.php:96
+msgid "Settings"
+msgstr ""
+
+#: includes/class-admin.php:127
+msgid ""
+"Some pages on this site can show places near you. When a page asks to use "
+"your location, your browser asks for your permission first. Your approximate "
+"coordinates are then sent to this site to find nearby places, and to "
+"OpenStreetMap Nominatim to find the nearest city or postal code. This site "
+"does not store them; your browser keeps them for up to seven days, so other "
+"pages can use them without asking again."
+msgstr ""
+
+#: includes/class-admin.php:128
+msgid ""
+"If IP geolocation is turned on, this site sends your IP address to an IP "
+"geolocation service to estimate your location when a page needs it (for "
+"example, to fill in your postal code in a location search form) and your "
+"browser does not provide one. The estimate is kept on this site for up to "
+"one day by default, under a code derived from your IP address; your IP "
+"address itself is not stored."
+msgstr ""
+
+#: includes/class-admin.php:131 includes/class-blocks.php:180
+#: includes/class-ht-integration.php:151 includes/class-settings-page.php:41
+#: includes/class-settings-page.php:42 includes/class-settings-page.php:283
+msgid "As the Crow Flies"
+msgstr ""
+
+#: includes/class-admin.php:176
+msgid "All Locations"
+msgstr ""
+
+#: includes/class-admin.php:177
+msgid "Has Locations"
+msgstr ""
+
+#: includes/class-admin.php:178
+msgid "No Locations"
+msgstr ""
+
+#: includes/class-admin.php:180
+msgid "By Country"
+msgstr ""
+
+#: includes/class-admin.php:187
+msgid ""
+"Clear all coordinates for this term? Locations will be re-queued for "
+"geocoding."
+msgstr ""
+
+#: includes/class-admin.php:188
+msgid "Delete all locations for this term? This cannot be undone."
+msgstr ""
+
+#: includes/class-admin.php:189
+msgid "Clear all coordinates? Locations will be re-queued for geocoding."
+msgstr ""
+
+#: includes/class-admin.php:190
+msgid "Delete all locations? This cannot be undone."
+msgstr ""
+
+#: includes/class-admin.php:192
+msgid "Saving…"
+msgstr ""
+
+#: includes/class-admin.php:193
+msgid "Deleting…"
+msgstr ""
+
+#: includes/class-admin.php:194
+msgid "Clearing…"
+msgstr ""
+
+#: includes/class-admin.php:195 includes/class-locations-global.php:219
+#: includes/class-locations-page.php:259
+msgid "Import"
+msgstr ""
+
+#: includes/class-admin.php:196 includes/class-location-ui.php:172
+msgid "Clear"
+msgstr ""
+
+#: includes/class-admin.php:197 includes/class-shortcodes.php:136
+msgid "An error occurred. Please try again."
+msgstr ""
+
+#: includes/class-admin.php:200
+msgid "Geocoding…"
+msgstr ""
+
+#: includes/class-admin.php:201 includes/class-location-ui.php:371
+#: includes/class-location-ui.php:856
+msgid "User-provided"
+msgstr ""
+
+#: includes/class-admin.php:202 includes/class-location-ui.php:375
+#: includes/class-location-ui.php:852
+msgid "Pending"
+msgstr ""
+
+#: includes/class-admin.php:203 includes/class-location-ui.php:377
+#: includes/class-location-ui.php:853
+msgid "Census"
+msgstr ""
+
+#: includes/class-admin.php:204 includes/class-location-ui.php:379
+#: includes/class-location-ui.php:854 includes/class-settings-page.php:737
+#: blocks/shared/controls.js:195
+msgid "OpenStreetMap"
+msgstr ""
+
+#: includes/class-admin.php:205 includes/class-location-ui.php:381
+#: includes/class-location-ui.php:855
+msgid "No match"
+msgstr ""
+
+#: includes/class-admin.php:206 includes/class-location-ui.php:383
+msgid "Failed"
+msgstr ""
+
+#: includes/class-admin.php:212 includes/class-settings-page.php:333
+#: includes/class-settings-page.php:487
+msgid "meters"
+msgstr ""
+
+#: includes/class-admin.php:213 includes/class-settings-page.php:334
+#: includes/class-settings-page.php:486
+msgid "feet"
+msgstr ""
+
+#: includes/class-admin.php:250 includes/class-admin.php:319
+#: includes/class-location-ui.php:846 includes/class-locations-page.php:41
+#: includes/class-locations-page.php:42 includes/class-locations-page.php:71
+msgid "Locations"
+msgstr ""
+
+#. translators: %d: number of locations
+#: includes/class-admin.php:256
+#, php-format
+msgid "Manage %d location →"
+msgid_plural "Manage %d locations →"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:258
+msgid "Add locations →"
+msgstr ""
+
+#: includes/class-admin.php:267
+msgid "Same location as:"
+msgstr ""
+
+#: includes/class-admin.php:522 includes/class-admin.php:826
+msgid "Invalid parameters."
+msgstr ""
+
+#: includes/class-admin.php:525 includes/class-admin.php:614
+#: includes/class-admin.php:667 includes/class-admin.php:698
+#: includes/class-admin.php:720 includes/class-admin.php:739
+#: includes/class-location-ui.php:55 includes/class-locations-global.php:131
+#: includes/class-locations-global.php:432
+#: includes/class-locations-global.php:475
+#: includes/class-locations-global.php:513
+#: includes/class-locations-global.php:527 includes/class-locations-page.php:99
+#: includes/class-locations-page.php:440 includes/class-locations-page.php:469
+#: includes/class-locations-page.php:488 includes/class-settings-page.php:270
+#: includes/class-settings-page.php:870 includes/class-settings-page.php:888
+#: includes/class-settings-page.php:906 includes/class-settings-page.php:930
+#: includes/class-settings-page.php:955 includes/class-settings-page.php:970
+#: includes/class-settings-page.php:992
+msgid "Permission denied."
+msgstr ""
+
+#: includes/class-admin.php:611 includes/class-csv.php:103
+#: includes/class-locations-page.php:96
+msgid "Term not found."
+msgstr ""
+
+#: includes/class-admin.php:623 includes/class-locations-global.php:479
+#: includes/class-settings-page.php:910
+msgid "Invalid file upload."
+msgstr ""
+
+#: includes/class-admin.php:664 includes/class-admin.php:695
+msgid "Invalid ID."
+msgstr ""
+
+#: includes/class-admin.php:672
+msgid "Not found."
+msgstr ""
+
+#: includes/class-admin.php:800 includes/class-admin.php:809
+msgid "No locations to geocode."
+msgstr ""
+
+#. translators: %s: number of locations processed
+#: includes/class-admin.php:808 includes/class-locations-global.php:576
+#, php-format
+msgid "Geocoding complete: %s location processed."
+msgid_plural "Geocoding complete: %s locations processed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:831
+msgid "Location not found or does not belong to this term."
+msgstr ""
+
+#: includes/class-blocks.php:301 includes/class-location-ui.php:612
+#: includes/class-shortcodes.php:1064 blocks/term-locations/index.js:140
+msgid "Postal code"
+msgstr ""
+
+#: includes/class-blocks.php:302 includes/class-shortcodes.php:1063
+msgid "Enter postal code"
+msgstr ""
+
+#: includes/class-blocks.php:306 includes/class-blocks.php:307
+#: includes/class-shortcodes.php:1077 includes/class-shortcodes.php:1078
+msgid "Share current location"
+msgstr ""
+
+#: includes/class-blocks.php:315
+msgid "Search radius"
+msgstr ""
+
+#. translators: 1: distance number, 2: unit
+#: includes/class-blocks.php:320
+#, php-format
+msgid "%1$d %2$s"
+msgstr ""
+
+#: includes/class-blocks.php:327 includes/class-shortcodes.php:1086
+msgid "Search"
+msgstr ""
+
+#: includes/class-blocks.php:365
+msgid "Select a term in the block settings."
+msgstr ""
+
+#: includes/class-blocks.php:447 includes/class-location-ui.php:412
+#: includes/class-location-ui.php:509 includes/class-location-ui.php:732
+#: includes/class-location-ui.php:818 includes/class-shortcodes.php:139
+#: includes/class-shortcodes.php:773 blocks/location-finder/index.js:97
+msgid "Label"
+msgstr ""
+
+#: includes/class-blocks.php:448 includes/class-location-ui.php:733
+#: includes/class-location-ui.php:819 includes/class-shortcodes.php:140
+#: includes/class-shortcodes.php:774
+msgid "Address"
+msgstr ""
+
+#: includes/class-blocks.php:450 includes/class-shortcodes.php:141
+#: includes/class-shortcodes.php:775 blocks/location-finder/index.js:96
+msgid "Distance"
+msgstr ""
+
+#: includes/class-blocks.php:482 includes/class-blocks.php:503
+#: includes/class-settings-page.php:728 includes/class-shortcodes.php:142
+#: includes/class-shortcodes.php:748 includes/class-shortcodes.php:790
+#: includes/class-shortcodes.php:919
+msgid "Directions"
+msgstr ""
+
+#: includes/class-blocks.php:530
+msgid "Finding your nearest location…"
+msgstr ""
+
+#. translators: 1: row number, 2: slug in CSV, 3: expected slug
+#: includes/class-csv.php:123
+#, php-format
+msgid "Row %1$d: term_slug \"%2$s\" does not match current term \"%3$s\"."
+msgstr ""
+
+#. translators: %d: row number
+#: includes/class-csv.php:180
+#, php-format
+msgid "Row %d: taxonomy and term_slug are required."
+msgstr ""
+
+#. translators: %s: comma-separated row numbers
+#: includes/class-csv.php:275
+#, php-format
+msgid "Conflicts found on rows: %s. Upload rejected."
+msgstr ""
+
+#. translators: 1: inserted count, 2: updated count, 3: skipped (conflict) count
+#: includes/class-csv.php:379
+#, php-format
+msgid "Import complete: %1$d inserted, %2$d updated, %3$d skipped."
+msgstr ""
+
+#. translators: %d: number of rows that failed to save due to a validation error
+#: includes/class-csv.php:388
+#, php-format
+msgid "%d row failed due to a validation error."
+msgid_plural "%d rows failed due to validation errors."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of rows skipped because their term doesn't exist, or its taxonomy isn't enabled for locations or can't be edited by the user
+#: includes/class-csv.php:396
+#, php-format
+msgid "%d row skipped (unknown term, or one you can't add locations to)."
+msgid_plural ""
+"%d rows skipped (unknown terms, or ones you can't add locations to)."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of locations
+#: includes/class-csv.php:413
+#, php-format
+msgid "%d non-US address has no coordinates."
+msgid_plural "%d non-US addresses have no coordinates."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-csv.php:414
+msgid ""
+"Export them, add coordinates via Geocodio or OpenCage, and re-import with "
+"lat/lng filled in."
+msgstr ""
+
+#: includes/class-csv.php:564
+msgid "Could not open file for reading."
+msgstr ""
+
+#: includes/class-distance.php:377 includes/class-shortcodes.php:147
+msgid "less than a kilometer away"
+msgstr ""
+
+#: includes/class-distance.php:378 includes/class-shortcodes.php:143
+msgid "less than a mile away"
+msgstr ""
+
+#: includes/class-distance.php:382 includes/class-shortcodes.php:148
+msgid "about a kilometer away"
+msgstr ""
+
+#: includes/class-distance.php:383 includes/class-shortcodes.php:144
+msgid "about a mile away"
+msgstr ""
+
+#. translators: %s: distance in km
+#: includes/class-distance.php:388 includes/class-shortcodes.php:150
+#, php-format
+msgid "About %s km away"
+msgstr ""
+
+#. translators: %s: distance in miles
+#: includes/class-distance.php:390 includes/class-shortcodes.php:146
+#, php-format
+msgid "About %s miles away"
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: includes/class-geocoder.php:249
+#, php-format
+msgid "Census Geocoder returned HTTP %d"
+msgstr ""
+
+#. translators: %s: target term name
+#: includes/class-ht-integration.php:119
+#, php-format
+msgid "Locations that %s already has aren't added again."
+msgstr ""
+
+#. translators: %d: number of locations
+#: includes/class-ht-integration.php:124 includes/class-location-ui.php:663
+#, php-format
+msgid "%d location"
+msgid_plural "%d locations"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-ht-integration.php:129
+msgid "Each stub keeps the locations of the term it replaces."
+msgstr ""
+
+#. translators: %s: taxonomy name
+#: includes/class-ht-integration.php:205
+#, php-format
+msgid "Locations aren't enabled for %s, so the new terms can't take them."
+msgstr ""
+
+#. translators: 1: number of locations, 2: target term name, 3: number of locations
+#: includes/class-ht-integration.php:391
+#, php-format
+msgid "Locations: %1$d added to %2$s, %3$d on redirect stubs."
+msgstr ""
+
+#. translators: 1: number of locations, 2: number of locations
+#: includes/class-ht-integration.php:393
+#, php-format
+msgid "Locations: %1$d added to the new terms, %2$d on redirect stubs."
+msgstr ""
+
+#: includes/class-location-taxonomy.php:112
+#: includes/class-location-taxonomy.php:114
+msgctxt "Location taxonomy"
+msgid "Locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:113
+#: includes/class-location-taxonomy.php:115
+msgctxt "Location taxonomy"
+msgid "Location"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:116
+msgctxt "Location taxonomy"
+msgid "Search Locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:117
+msgctxt "Location taxonomy"
+msgid "Popular Locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:118
+msgctxt "Location taxonomy"
+msgid "All Locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:119
+msgctxt "Location taxonomy"
+msgid "Edit Location"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:120
+msgctxt "Location taxonomy"
+msgid "View Location"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:121
+msgctxt "Location taxonomy"
+msgid "Update Location"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:122
+msgctxt "Location taxonomy"
+msgid "Add New Location"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:123
+msgctxt "Location taxonomy"
+msgid "New Location Name"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:124
+msgctxt "Location taxonomy"
+msgid "Separate locations with commas"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:125
+msgctxt "Location taxonomy"
+msgid "Add or remove locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:126
+msgctxt "Location taxonomy"
+msgid "Choose from the most used locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:127
+msgctxt "Location taxonomy"
+msgid "No locations found."
+msgstr ""
+
+#: includes/class-location-taxonomy.php:128
+msgctxt "Location taxonomy"
+msgid "No locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:129
+msgctxt "Location taxonomy"
+msgid "Locations list navigation"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:130
+msgctxt "Location taxonomy"
+msgid "Locations list"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:131
+msgctxt "Location taxonomy"
+msgid "Most Used"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:132
+msgctxt "Location taxonomy"
+msgid "&larr; Go to Locations"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:133
+msgctxt "Location taxonomy"
+msgid "Location Link"
+msgstr ""
+
+#: includes/class-location-taxonomy.php:134
+msgctxt "Location taxonomy"
+msgid "A link to a location archive."
+msgstr ""
+
+#: includes/class-location-taxonomy.php:154
+msgid ""
+"Places that posts are tagged with. Each Location term can have one or more "
+"locations (addresses or coordinates)."
+msgstr ""
+
+#: includes/class-location-ui.php:125
+msgid "Delete this location?"
+msgstr ""
+
+#. translators: %s: term name
+#: includes/class-location-ui.php:128
+#, php-format
+msgid "Delete this location from %s?"
+msgstr ""
+
+#: includes/class-location-ui.php:162
+msgid "Edit"
+msgstr ""
+
+#: includes/class-location-ui.php:167 includes/class-location-ui.php:684
+msgid "Geocode"
+msgstr ""
+
+#: includes/class-location-ui.php:176 includes/class-location-ui.php:686
+#: includes/class-settings-page.php:662
+msgid "Delete"
+msgstr ""
+
+#: includes/class-location-ui.php:416
+msgid "Street"
+msgstr ""
+
+#: includes/class-location-ui.php:420
+msgid "Unit / Suite"
+msgstr ""
+
+#: includes/class-location-ui.php:425 includes/class-location-ui.php:610
+#: includes/class-location-ui.php:734 includes/class-locations-page.php:211
+#: blocks/term-locations/index.js:130
+msgid "City"
+msgstr ""
+
+#: includes/class-location-ui.php:429 includes/class-location-ui.php:611
+#: includes/class-location-ui.php:735 includes/class-locations-page.php:212
+msgid "State"
+msgstr ""
+
+#: includes/class-location-ui.php:429 includes/class-location-ui.php:611
+#: includes/class-location-ui.php:735 includes/class-locations-page.php:212
+msgid "Region"
+msgstr ""
+
+#: includes/class-location-ui.php:433 includes/class-location-ui.php:612
+#: includes/class-location-ui.php:736 includes/class-locations-page.php:220
+msgid "Zip"
+msgstr ""
+
+#: includes/class-location-ui.php:433 includes/class-location-ui.php:736
+#: includes/class-locations-page.php:220
+msgid "Postal"
+msgstr ""
+
+#: includes/class-location-ui.php:440 includes/class-location-ui.php:738
+#: includes/class-location-ui.php:823 includes/class-settings-page.php:626
+#: blocks/location-finder/index.js:133 blocks/nearest-location/index.js:95
+#: blocks/term-locations/index.js:145
+msgid "Country"
+msgstr ""
+
+#: includes/class-location-ui.php:449 includes/class-locations-page.php:228
+msgid "CC"
+msgstr ""
+
+#: includes/class-location-ui.php:455
+msgid "Lat"
+msgstr ""
+
+#: includes/class-location-ui.php:459
+msgid "Lng"
+msgstr ""
+
+#: includes/class-location-ui.php:468
+msgid "Save"
+msgstr ""
+
+#: includes/class-location-ui.php:471
+msgid "Cancel"
+msgstr ""
+
+#: includes/class-location-ui.php:487
+msgid "About coordinates"
+msgstr ""
+
+#: includes/class-location-ui.php:488
+msgid ""
+"Distance calculations between locations with known coordinates are supported "
+"worldwide. When coordinates are not available, the centroid of the postal "
+"code area is used instead. Entered US addresses are automatically geocoded "
+"via the Census Geocoder or OpenStreetMap — this runs in the background "
+"hourly after import."
+msgstr ""
+
+#: includes/class-location-ui.php:504
+msgid "↓ Download CSV template"
+msgstr ""
+
+#: includes/class-location-ui.php:507
+msgid "Match existing rows by:"
+msgstr ""
+
+#: includes/class-location-ui.php:508
+msgid "Address + postal code"
+msgstr ""
+
+#: includes/class-location-ui.php:510 includes/class-location-ui.php:629
+#: includes/class-settings-page.php:435
+msgid "Coordinates"
+msgstr ""
+
+#: includes/class-location-ui.php:512
+msgid "Exact match"
+msgstr ""
+
+#: includes/class-location-ui.php:515
+msgid "Within"
+msgstr ""
+
+#: includes/class-location-ui.php:518
+msgid "of each other"
+msgstr ""
+
+#: includes/class-location-ui.php:523
+msgid "On conflict:"
+msgstr ""
+
+#: includes/class-location-ui.php:524
+msgid "Update"
+msgstr ""
+
+#: includes/class-location-ui.php:525
+msgid "Skip"
+msgstr ""
+
+#: includes/class-location-ui.php:526
+msgid "Reject all"
+msgstr ""
+
+#. translators: %d: total number of locations
+#: includes/class-location-ui.php:547
+#, php-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-location-ui.php:553
+msgid "First page"
+msgstr ""
+
+#: includes/class-location-ui.php:557
+msgid "Previous page"
+msgstr ""
+
+#: includes/class-location-ui.php:565
+msgid "Current page"
+msgstr ""
+
+#: includes/class-location-ui.php:569
+msgid "of"
+msgstr ""
+
+#: includes/class-location-ui.php:575
+msgid "Next page"
+msgstr ""
+
+#: includes/class-location-ui.php:579
+msgid "Last page"
+msgstr ""
+
+#: includes/class-location-ui.php:610 includes/class-location-ui.php:734
+msgid "Locality"
+msgstr ""
+
+#: includes/class-location-ui.php:617
+msgid "All countries"
+msgstr ""
+
+#: includes/class-location-ui.php:630
+msgid "Has coords"
+msgstr ""
+
+#: includes/class-location-ui.php:631
+msgid "No coords"
+msgstr ""
+
+#: includes/class-location-ui.php:635 includes/class-location-ui.php:741
+#: includes/class-location-ui.php:825 includes/class-settings-page.php:564
+msgid "Status"
+msgstr ""
+
+#: includes/class-location-ui.php:644
+msgid "Filter"
+msgstr ""
+
+#: includes/class-location-ui.php:645
+msgid "Reset"
+msgstr ""
+
+#: includes/class-location-ui.php:683
+msgid "Bulk actions"
+msgstr ""
+
+#: includes/class-location-ui.php:685
+msgid "Clear coords"
+msgstr ""
+
+#: includes/class-location-ui.php:692
+msgid "Apply"
+msgstr ""
+
+#: includes/class-location-ui.php:730
+msgid "Term"
+msgstr ""
+
+#: includes/class-location-ui.php:740 includes/class-location-ui.php:824
+msgid "Coords"
+msgstr ""
+
+#: includes/class-location-ui.php:742 includes/class-location-ui.php:826
+msgid "Also here"
+msgstr ""
+
+#: includes/class-location-ui.php:743 includes/class-location-ui.php:827
+#: includes/class-settings-page.php:630
+msgid "Actions"
+msgstr ""
+
+#. translators: 1: term name, 2: taxonomy name, singular
+#: includes/class-location-ui.php:776
+#, php-format
+msgctxt "term at the same address"
+msgid "%1$s (%2$s)"
+msgstr ""
+
+#. translators: %d: number of further terms
+#: includes/class-location-ui.php:785
+#, php-format
+msgid "%d more"
+msgid_plural "%d more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-location-ui.php:820 includes/class-locations-page.php:211
+msgid "City / Locality"
+msgstr ""
+
+#: includes/class-location-ui.php:821 blocks/term-locations/index.js:135
+msgid "State / Region"
+msgstr ""
+
+#: includes/class-location-ui.php:822
+msgid "Zip / Postal"
+msgstr ""
+
+#: includes/class-location-ui.php:848
+msgid ""
+"Each location row stores a physical address that can be used for distance-"
+"based filtering and proximity search."
+msgstr ""
+
+#: includes/class-location-ui.php:849
+msgid ""
+"Click Edit to open an inline form and update the fields without leaving the "
+"page. Press Escape to cancel."
+msgstr ""
+
+#: includes/class-location-ui.php:850
+msgid "Status values"
+msgstr ""
+
+#: includes/class-location-ui.php:852
+msgid "Queued for automatic geocoding on the next hourly run."
+msgstr ""
+
+#: includes/class-location-ui.php:853
+msgid "Coordinates resolved via the US Census Geocoder."
+msgstr ""
+
+#: includes/class-location-ui.php:854
+msgid ""
+"Coordinates resolved via Nominatim (Census could not match the address)."
+msgstr ""
+
+#: includes/class-location-ui.php:855
+msgid ""
+"Neither geocoder could resolve the address. Edit the address or enter "
+"coordinates manually."
+msgstr ""
+
+#: includes/class-location-ui.php:856
+msgid ""
+"Coordinates were entered manually and will not be overwritten by geocoding."
+msgstr ""
+
+#: includes/class-locations-global.php:55
+#: includes/class-locations-global.php:56 blocks/term-locations/index.js:56
+msgid "Terms"
+msgstr ""
+
+#: includes/class-locations-global.php:68
+#: includes/class-locations-global.php:69
+#: includes/class-locations-global.php:194
+#: includes/class-locations-page.php:172 blocks/term-locations/index.js:160
+msgid "Term Locations"
+msgstr ""
+
+#: includes/class-locations-global.php:211
+#: includes/class-locations-page.php:254
+msgid "Bulk Import CSV"
+msgstr ""
+
+#: includes/class-locations-global.php:212
+msgid ""
+"The global CSV format includes taxonomy and term slug columns so a single "
+"file can contain locations for multiple taxonomies and terms."
+msgstr ""
+
+#: includes/class-locations-global.php:237
+msgid "All taxonomies"
+msgstr ""
+
+#: includes/class-locations-global.php:316 includes/class-shortcodes.php:275
+msgid "No locations found."
+msgstr ""
+
+#: includes/class-locations-global.php:389
+#: includes/class-locations-page.php:395
+msgid "Geocode all"
+msgstr ""
+
+#: includes/class-locations-global.php:395
+#: includes/class-locations-page.php:401
+msgid "Clear all coords"
+msgstr ""
+
+#: includes/class-locations-global.php:401
+#: includes/class-locations-page.php:407
+msgid "Delete all locations"
+msgstr ""
+
+#: includes/class-locations-global.php:404
+#: includes/class-locations-page.php:410
+msgid "↓ Export CSV"
+msgstr ""
+
+#: includes/class-locations-global.php:577
+msgid "Location deleted."
+msgstr ""
+
+#: includes/class-locations-page.php:91
+msgid "No term specified."
+msgstr ""
+
+#. translators: 1: term name, 2: taxonomy label
+#: includes/class-locations-page.php:165
+#, php-format
+msgid "Locations: %1$s (%2$s)"
+msgstr ""
+
+#: includes/class-locations-page.php:169
+msgid "Back to term"
+msgstr ""
+
+#: includes/class-locations-page.php:178
+msgid "Location saved."
+msgstr ""
+
+#. translators: %s: term name
+#: includes/class-locations-page.php:181
+#, php-format
+msgid "Location deleted from %s."
+msgstr ""
+
+#: includes/class-locations-page.php:193 includes/class-locations-page.php:241
+msgid "Add Location"
+msgstr ""
+
+#: includes/class-locations-page.php:201
+msgid "Label (optional)"
+msgstr ""
+
+#: includes/class-locations-page.php:204
+msgid "Address line 1"
+msgstr ""
+
+#: includes/class-locations-page.php:207
+msgid "Address line 2 (optional) — suite, apt, floor, etc."
+msgstr ""
+
+#: includes/class-locations-page.php:228
+msgid "ISO country code (US, CA, GB, etc.)"
+msgstr ""
+
+#: includes/class-locations-page.php:234
+msgid "Latitude"
+msgstr ""
+
+#: includes/class-locations-page.php:235
+msgid "Longitude"
+msgstr ""
+
+#: includes/class-locations-page.php:237
+msgid ""
+"Optional. When blank, the address is automatically converted to coordinates. "
+"If that fails, the postal code centroid is used."
+msgstr ""
+
+#: includes/class-locations.php:698
+msgid "Could not save location."
+msgstr ""
+
+#: includes/class-locations.php:750
+msgid "Could not update location."
+msgstr ""
+
+#. translators: %s: field name
+#: includes/class-locations.php:911
+#, php-format
+msgid "Missing required field: %s"
+msgstr ""
+
+#: includes/class-locations.php:931
+msgid "Country must be a two-letter ISO 3166-1 code, such as US."
+msgstr ""
+
+#: includes/class-locations.php:955
+msgid "Postal code is too long."
+msgstr ""
+
+#: includes/class-locations.php:963
+msgid "Both latitude and longitude are required."
+msgstr ""
+
+#: includes/class-locations.php:968
+msgid "Invalid coordinates."
+msgstr ""
+
+#: includes/class-rest-api.php:155
+msgid "Provide postal_code or lat+lng."
+msgstr ""
+
+#: includes/class-rest-api.php:248
+msgid "No postal code found near this location."
+msgstr ""
+
+#: includes/class-settings-page.php:153
+msgid ""
+"Fallback location must be \"latitude, longitude\" (e.g. 40.7128, -74.0060)."
+msgstr ""
+
+#: includes/class-settings-page.php:276
+msgid "General"
+msgstr ""
+
+#: includes/class-settings-page.php:277
+msgid "Postal Codes"
+msgstr ""
+
+#: includes/class-settings-page.php:278
+msgid "Advanced"
+msgstr ""
+
+#: includes/class-settings-page.php:349
+msgid "Enabled Taxonomies"
+msgstr ""
+
+#: includes/class-settings-page.php:352
+msgid "Taxonomies"
+msgstr ""
+
+#. translators: %s: URL base of Location archives, such as /location/
+#: includes/class-settings-page.php:365
+#, php-format
+msgid "built in, archives at %s…"
+msgstr ""
+
+#: includes/class-settings-page.php:369
+msgid "Used for:"
+msgstr ""
+
+#: includes/class-settings-page.php:391
+msgid ""
+"Enabling a taxonomy shows the Locations panel on term edit screens, the "
+"Locations column in term lists, and the taxonomy in Gutenberg block "
+"dropdowns."
+msgstr ""
+
+#: includes/class-settings-page.php:392
+msgid ""
+"The built-in Location taxonomy works like tags: tag a post with a Location "
+"term, such as Main Office, and it appears in that term's archive. Disabling "
+"it removes the taxonomy from the site but keeps its terms, their posts and "
+"their locations, which return when you enable it again."
+msgstr ""
+
+#: includes/class-settings-page.php:399
+msgid "Units"
+msgstr ""
+
+#: includes/class-settings-page.php:402
+msgid "Default units"
+msgstr ""
+
+#: includes/class-settings-page.php:407 blocks/shared/controls.js:179
+msgid "Miles"
+msgstr ""
+
+#: includes/class-settings-page.php:411 blocks/shared/controls.js:180
+msgid "Kilometers"
+msgstr ""
+
+#: includes/class-settings-page.php:420
+msgid "Location Matching"
+msgstr ""
+
+#: includes/class-settings-page.php:421
+msgid ""
+"Used when HyperTaxonomy merges or converts terms, to skip copying a location "
+"the other term already has. Lists of terms at the same address, and matching "
+"terms across sites, use the address alone: the same street, unit, postal "
+"code and country, however they are written."
+msgstr ""
+
+#: includes/class-settings-page.php:424
+msgid "Match locations by"
+msgstr ""
+
+#: includes/class-settings-page.php:430
+msgid "Address (incl. postal code)"
+msgstr ""
+
+#: includes/class-settings-page.php:440
+msgid "Address OR Coordinates"
+msgstr ""
+
+#: includes/class-settings-page.php:445
+msgid "Address AND Coordinates"
+msgstr ""
+
+#: includes/class-settings-page.php:454
+msgid "Require labels to match when comparing addresses"
+msgstr ""
+
+#: includes/class-settings-page.php:463
+msgid "Require labels to match when comparing coordinates"
+msgstr ""
+
+#: includes/class-settings-page.php:469
+msgid "Location match radius"
+msgstr ""
+
+#: includes/class-settings-page.php:475
+msgid ""
+"Two locations whose coordinates fall within this distance of each other will "
+"be treated as the same location."
+msgstr ""
+
+#: includes/class-settings-page.php:545
+msgid "US Zip Code Data"
+msgstr ""
+
+#: includes/class-settings-page.php:549 includes/class-settings-page.php:627
+msgid "Rows"
+msgstr ""
+
+#: includes/class-settings-page.php:553
+msgid ""
+"Import pending: the bundled Zip code data is being loaded in the background "
+"and will appear within a few minutes."
+msgstr ""
+
+#: includes/class-settings-page.php:559
+msgid "Last imported"
+msgstr ""
+
+#: includes/class-settings-page.php:567 includes/class-settings-page.php:629
+msgid "Enabled"
+msgstr ""
+
+#: includes/class-settings-page.php:568
+msgid "Disable"
+msgstr ""
+
+#: includes/class-settings-page.php:570
+msgid "Disabled"
+msgstr ""
+
+#: includes/class-settings-page.php:571
+msgid "Enable"
+msgstr ""
+
+#: includes/class-settings-page.php:577
+msgid ""
+"US distances are calculated from Zip code centroid coordinates. Use any one "
+"option to populate or refresh this data."
+msgstr ""
+
+#: includes/class-settings-page.php:581
+msgid "Download directly from Census Bureau"
+msgstr ""
+
+#: includes/class-settings-page.php:582
+msgid ""
+"Fetches the Census ZCTA dataset (~33,000 Zip codes) and imports it "
+"immediately, or save the original zip file to your computer."
+msgstr ""
+
+#: includes/class-settings-page.php:585
+msgid "Download from census.gov and replace existing US centroid data?"
+msgstr ""
+
+#: includes/class-settings-page.php:586
+msgid "Download and Install"
+msgstr ""
+
+#: includes/class-settings-page.php:590
+msgid "Download Only (.zip)"
+msgstr ""
+
+#: includes/class-settings-page.php:596
+msgid "Upload a file"
+msgstr ""
+
+#: includes/class-settings-page.php:597
+msgid "Upload a Census ZCTA CSV/TSV you downloaded separately."
+msgstr ""
+
+#: includes/class-settings-page.php:603
+msgid "Replace US centroid data with the uploaded file?"
+msgstr ""
+
+#: includes/class-settings-page.php:603 includes/class-settings-page.php:697
+msgid "Upload"
+msgstr ""
+
+#: includes/class-settings-page.php:608
+msgid "Restore bundled data"
+msgstr ""
+
+#: includes/class-settings-page.php:609
+msgid ""
+"Restores the ~33,000-row Census ZCTA dataset bundled with this plugin "
+"version."
+msgstr ""
+
+#: includes/class-settings-page.php:611
+msgid "Replace US centroid data with the bundled dataset?"
+msgstr ""
+
+#: includes/class-settings-page.php:612
+msgid "Restore"
+msgstr ""
+
+#: includes/class-settings-page.php:620
+msgid "Other Countries"
+msgstr ""
+
+#: includes/class-settings-page.php:628
+msgid "Imported"
+msgstr ""
+
+#: includes/class-settings-page.php:653
+msgid "Enabled — click to disable"
+msgstr ""
+
+#: includes/class-settings-page.php:655
+msgid "Disabled — click to enable"
+msgstr ""
+
+#: includes/class-settings-page.php:661
+msgid "Delete centroid data for this country?"
+msgstr ""
+
+#: includes/class-settings-page.php:671
+msgid "Add country (GeoNames TSV)"
+msgstr ""
+
+#. translators: URL to GeoNames
+#: includes/class-settings-page.php:676
+#, php-format
+msgid ""
+"Download a per-country postal code file from %s (free). Enter the "
+"corresponding country code and upload the downloaded .zip file, or the .txt "
+"file inside it."
+msgstr ""
+
+#: includes/class-settings-page.php:686
+msgid "Country code"
+msgstr ""
+
+#: includes/class-settings-page.php:689
+msgid "ISO 3166-1 alpha-2 code (e.g. GB, DE, AU)"
+msgstr ""
+
+#: includes/class-settings-page.php:693
+msgid "Postal code file"
+msgstr ""
+
+#: includes/class-settings-page.php:731 blocks/location-finder/index.js:125
+#: blocks/nearest-location/index.js:87 blocks/term-locations/index.js:99
+msgid "Directions provider"
+msgstr ""
+
+#: includes/class-settings-page.php:734 blocks/shared/controls.js:192
+msgid "Google Maps"
+msgstr ""
+
+#: includes/class-settings-page.php:735 blocks/shared/controls.js:193
+msgid "Apple Maps"
+msgstr ""
+
+#: includes/class-settings-page.php:736 blocks/shared/controls.js:194
+msgid "Waze"
+msgstr ""
+
+#: includes/class-settings-page.php:739
+msgid ""
+"Provider used for the {directions}, {directions_url}, and "
+"{directions_link_start} template placeholders, for the default "
+"\"Directions\" link in shortcode and block output, and as the default for "
+"the Location Finder and Nearest Location blocks. Per-provider placeholders "
+"({directions_url_google}, {directions_url_apple}, etc.) are always available "
+"regardless of this setting."
+msgstr ""
+
+#: includes/class-settings-page.php:746
+msgid "IP Geolocation"
+msgstr ""
+
+#: includes/class-settings-page.php:748
+msgid ""
+"When browser geolocation is unavailable or declined, the visitor's "
+"approximate location is estimated from their IP address. No API key is "
+"required for any provider. The visitor's IP address is sent to the selected "
+"provider's servers."
+msgstr ""
+
+#: includes/class-settings-page.php:752
+msgid "Enable IP geolocation"
+msgstr ""
+
+#: includes/class-settings-page.php:757
+msgid "Use IP geolocation as fallback when browser geolocation is unavailable"
+msgstr ""
+
+#: includes/class-settings-page.php:762
+msgid "Provider"
+msgstr ""
+
+#: includes/class-settings-page.php:765
+msgid "FreeIPAPI"
+msgstr ""
+
+#: includes/class-settings-page.php:766
+msgid "ipapi.co"
+msgstr ""
+
+#: includes/class-settings-page.php:767
+msgid "ipwho.is"
+msgstr ""
+
+#: includes/class-settings-page.php:770
+msgid ""
+"FreeIPAPI: no stated rate limit. ipapi.co: 1,000 requests/day free. "
+"ipwho.is: 60 requests/minute free. All lookups are cached server-side per "
+"the TTL below, so most sites stay well within free limits."
+msgstr ""
+
+#: includes/class-settings-page.php:775
+msgid "Cache TTL"
+msgstr ""
+
+#: includes/class-settings-page.php:778
+msgid "seconds"
+msgstr ""
+
+#: includes/class-settings-page.php:779
+msgid "IP-to-location mappings change infrequently. Default: 86400 (24 hours)."
+msgstr ""
+
+#: includes/class-settings-page.php:783
+msgid "Fallback location"
+msgstr ""
+
+#: includes/class-settings-page.php:786
+msgid ""
+"Latitude and longitude used by \"near me\" features — this plugin's "
+"shortcodes and blocks, and HyperTaxonomy PowerSearch \"near:me\" searches — "
+"when the visitor's location can't be determined from the browser, the CDN or "
+"their IP address; for example, your business location. Visitors are told "
+"when results are based on it. Leave empty to use no location in that case."
+msgstr ""
+
+#: includes/class-settings-page.php:787
+msgid ""
+"Behind Cloudflare, turn on the \"Add visitor location headers\" managed "
+"transform: the visitor's location then comes from Cloudflare, with no lookup "
+"service involved."
+msgstr ""
+
+#: includes/class-settings-page.php:794
+msgid "Location Data"
+msgstr ""
+
+#: includes/class-settings-page.php:797
+msgid "Share location data"
+msgstr ""
+
+#: includes/class-settings-page.php:802
+msgid "Show addresses and coordinates to visitors and other sites"
+msgstr ""
+
+#: includes/class-settings-page.php:804
+msgid ""
+"When unchecked, locations are still used to find, filter and sort by "
+"distance, but no one outside the admin screens gets a street address, postal "
+"code, coordinates or directions link. Shortcodes, blocks and the /atcf/v1/"
+"locations REST route show the term, label, city and approximate distance "
+"(accurate to about 1 km) only, and other plugins get no locations to publish "
+"or to match terms across sites by address."
+msgstr ""
+
+#: includes/class-settings-page.php:811
+msgid "Admin Menu"
+msgstr ""
+
+#: includes/class-settings-page.php:814
+msgid "Terms menu position"
+msgstr ""
+
+#: includes/class-settings-page.php:820
+msgid "Show the Terms menu directly below Posts"
+msgstr ""
+
+#: includes/class-settings-page.php:825
+msgid ""
+"HyperTaxonomy is active and adds the Terms menu, so its own Advanced setting "
+"decides where the menu appears."
+msgstr ""
+
+#: includes/class-settings-page.php:827
+msgid ""
+"By default the Terms menu appears after the core WordPress menus, with other "
+"plugins. This setting applies when As the Crow Flies adds the menu, that is "
+"when HyperTaxonomy is not active."
+msgstr ""
+
+#: includes/class-settings-page.php:837
+msgid "Uninstall"
+msgstr ""
+
+#: includes/class-settings-page.php:840
+msgid "Delete data on uninstall"
+msgstr ""
+
+#: includes/class-settings-page.php:845
+msgid ""
+"Delete all location data, Location terms, centroid tables, enabled "
+"taxonomies and the country list when the plugin is deleted"
+msgstr ""
+
+#: includes/class-settings-page.php:847
+msgid ""
+"When unchecked (default), all of these are preserved if you reinstall. Other "
+"plugin settings are always removed on uninstall regardless of this option."
+msgstr ""
+
+#: includes/class-settings-page.php:936
+msgid "Country code and file are required."
+msgstr ""
+
+#. translators: %s: row count
+#: includes/class-settings-page.php:1041
+#, php-format
+msgid "Census data imported: %s Zip code."
+msgid_plural "Census data imported: %s Zip codes."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-settings-page.php:1042
+msgid "US centroids reimported."
+msgstr ""
+
+#. translators: 1: new row count, 2: previous row count
+#: includes/class-settings-page.php:1045
+#, php-format
+msgid "ZCTA data imported: %1$s row (replaced %2$s)."
+msgid_plural "ZCTA data imported: %1$s rows (replaced %2$s)."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: row count
+#: includes/class-settings-page.php:1049
+#, php-format
+msgid "GeoNames data imported (%s row)."
+msgid_plural "GeoNames data imported (%s rows)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-settings-page.php:1050
+msgid "Country data deleted."
+msgstr ""
+
+#: includes/class-settings-page.php:1051
+msgid "Settings saved."
+msgstr ""
+
+#: includes/class-shortcodes.php:80
+msgid ""
+"Showing results near the default location — we couldn't determine yours."
+msgstr ""
+
+#: includes/class-shortcodes.php:131
+msgid "Finding your location…"
+msgstr ""
+
+#: includes/class-shortcodes.php:132
+msgid "Location access denied."
+msgstr ""
+
+#: includes/class-shortcodes.php:134
+msgid "Loading…"
+msgstr ""
+
+#: includes/class-shortcodes.php:135
+msgid "No locations found in this area."
+msgstr ""
+
+#: includes/class-shortcodes.php:137
+msgid "Please enter a valid postal code."
+msgstr ""
+
+#: includes/class-shortcodes.php:138
+msgid "Current Location"
+msgstr ""
+
+#: includes/class-shortcodes.php:358
+msgid "No results found."
+msgstr ""
+
+#: includes/class-shortcodes.php:536
+msgid "No nearby results found."
+msgstr ""
+
+#: includes/class-shortcodes.php:600
+msgid "No other terms at this location."
+msgstr ""
+
+#: includes/class-shortcodes.php:1000
+msgid "No posts found."
+msgstr ""
+
+#: includes/class-shortcodes.php:1089 includes/class-shortcodes.php:1097
+msgid "Find nearby"
+msgstr ""
+
+#: blocks/location-finder/index.js:47 blocks/nearest-location/index.js:44
+msgid "— All taxonomies —"
+msgstr ""
+
+#: blocks/location-finder/index.js:52
+msgid "Location Finder Settings"
+msgstr ""
+
+#: blocks/location-finder/index.js:54 blocks/nearest-location/index.js:51
+#: blocks/term-locations/index.js:47
+msgid "Taxonomy"
+msgstr ""
+
+#: blocks/location-finder/index.js:63 blocks/nearest-location/index.js:60
+msgid "Limit to specific terms"
+msgstr ""
+
+#: blocks/location-finder/index.js:73
+msgid "Radius options (comma-separated)"
+msgstr ""
+
+#: blocks/location-finder/index.js:76
+msgid "Values shown in the radius dropdown, e.g. 5,10,25,50"
+msgstr ""
+
+#: blocks/location-finder/index.js:79 blocks/nearest-location/index.js:70
+#: blocks/term-locations/index.js:67
+msgid "Unit"
+msgstr ""
+
+#: blocks/location-finder/index.js:85 blocks/term-locations/index.js:74
+msgid "Max results"
+msgstr ""
+
+#: blocks/location-finder/index.js:93
+msgid "Sort by"
+msgstr ""
+
+#: blocks/location-finder/index.js:98
+msgid "Term name"
+msgstr ""
+
+#: blocks/location-finder/index.js:103 blocks/term-locations/index.js:82
+msgid "Output style"
+msgstr ""
+
+#: blocks/location-finder/index.js:106 blocks/term-locations/index.js:85
+msgid "Unordered list"
+msgstr ""
+
+#: blocks/location-finder/index.js:107 blocks/term-locations/index.js:86
+msgid "Ordered list"
+msgstr ""
+
+#: blocks/location-finder/index.js:108 blocks/term-locations/index.js:87
+msgid "Div"
+msgstr ""
+
+#: blocks/location-finder/index.js:109 blocks/term-locations/index.js:88
+msgid "Table"
+msgstr ""
+
+#: blocks/location-finder/index.js:114 blocks/nearest-location/index.js:81
+#: blocks/term-locations/index.js:93
+msgid "Item template"
+msgstr ""
+
+#: blocks/location-finder/index.js:117 blocks/term-locations/index.js:96
+msgid ""
+"Optional. Use {label}, {address_line}, {city}, {region}, {postal_code}, "
+"{distance}, {directions}, etc."
+msgstr ""
+
+#: blocks/location-finder/index.js:120
+msgid "Show \"Use my location\" button"
+msgstr ""
+
+#: blocks/location-finder/index.js:129
+msgid ""
+"Provider for {directions} and {directions_link_start} in item templates. "
+"\"Site default\" uses the value from ATCF Settings."
+msgstr ""
+
+#: blocks/location-finder/index.js:137
+msgid "Determines postal code format and filters results to this country."
+msgstr ""
+
+#: blocks/location-finder/index.js:141 blocks/nearest-location/index.js:102
+msgid "Country (ISO code)"
+msgstr ""
+
+#: blocks/location-finder/index.js:144
+msgid "e.g. US, CA, GB"
+msgstr ""
+
+#: blocks/location-finder/index.js:159
+msgid "Location Finder"
+msgstr ""
+
+#. translators: %s: taxonomy slug
+#: blocks/location-finder/index.js:162
+#, javascript-format
+msgid "Searches taxonomy: %s"
+msgstr ""
+
+#: blocks/location-finder/index.js:163
+msgid "Searches all enabled taxonomies"
+msgstr ""
+
+#. translators: %d: number of terms
+#: blocks/location-finder/index.js:167
+#, javascript-format
+msgid "Filtered to %d specific term"
+msgid_plural "Filtered to %d specific terms"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of groups
+#: blocks/location-finder/index.js:172
+#, javascript-format
+msgid "Expanded from %d HyperTaxonomy term group"
+msgid_plural "Expanded from %d HyperTaxonomy term groups"
+msgstr[0] ""
+msgstr[1] ""
+
+#: blocks/location-finder/index.js:176
+msgid "Interactive on the frontend — configure in the sidebar."
+msgstr ""
+
+#: blocks/nearest-location/index.js:40 blocks/term-locations/index.js:36
+msgid "— All countries —"
+msgstr ""
+
+#: blocks/nearest-location/index.js:49
+msgid "Nearest Location Settings"
+msgstr ""
+
+#: blocks/nearest-location/index.js:76
+msgid "Show distance"
+msgstr ""
+
+#: blocks/nearest-location/index.js:84
+msgid ""
+"Optional. Use {label}, {address_line}, {city}, {distance}, {directions}, etc."
+msgstr ""
+
+#: blocks/nearest-location/index.js:91 blocks/term-locations/index.js:103
+msgid "\"Site default\" uses the value from ATCF Settings."
+msgstr ""
+
+#: blocks/nearest-location/index.js:109
+msgid "Loading prompt text"
+msgstr ""
+
+#: blocks/nearest-location/index.js:112
+msgid "Shown while location is being resolved."
+msgstr ""
+
+#: blocks/nearest-location/index.js:120
+msgid "Nearest Location"
+msgstr ""
+
+#: blocks/nearest-location/index.js:121
+msgid "Shows the single nearest location to the visitor."
+msgstr ""
+
+#: blocks/nearest-location/index.js:123
+msgid "Resolved client-side — configure in the sidebar."
+msgstr ""
+
+#. translators: 1: term name, 2: term ID (shown only when two terms share a name)
+#: blocks/shared/controls.js:67
+#, javascript-format
+msgid "%1$s (ID: %2$d)"
+msgstr ""
+
+#: blocks/shared/controls.js:90
+msgid "Type at least 2 characters to search. Leave empty to include all terms."
+msgstr ""
+
+#: blocks/shared/controls.js:154
+msgid "Term Groups"
+msgstr ""
+
+#: blocks/shared/controls.js:156
+msgid "Group members are merged with any specific terms above."
+msgstr ""
+
+#: blocks/shared/controls.js:161
+msgid "Filter groups…"
+msgstr ""
+
+#: blocks/shared/controls.js:178 blocks/shared/controls.js:191
+msgid "Site default"
+msgstr ""
+
+#: blocks/term-locations/index.js:40
+msgid "— Select taxonomy —"
+msgstr ""
+
+#: blocks/term-locations/index.js:45
+msgid "Term Locations Settings"
+msgstr ""
+
+#: blocks/term-locations/index.js:61
+msgid "Sort by distance from postal code"
+msgstr ""
+
+#: blocks/term-locations/index.js:64
+msgid "Leave blank to sort by label"
+msgstr ""
+
+#: blocks/term-locations/index.js:71
+msgid "Used for the distance label when sorting by postal code."
+msgstr ""
+
+#: blocks/term-locations/index.js:79
+msgid "Leave blank or 0 to show all locations."
+msgstr ""
+
+#: blocks/term-locations/index.js:107
+msgid "Filter by country"
+msgstr ""
+
+#: blocks/term-locations/index.js:111
+msgid "Leave at \"All countries\" to show every location for the term."
+msgstr ""
+
+#: blocks/term-locations/index.js:115
+msgid "Filter by country (ISO code)"
+msgstr ""
+
+#: blocks/term-locations/index.js:118
+msgid "e.g. US, CA, GB. Leave blank to show all."
+msgstr ""
+
+#: blocks/term-locations/index.js:123
+msgid "Columns shown"
+msgstr ""
+
+#: blocks/term-locations/index.js:125
+msgid "Address line"
+msgstr ""
+
+#: blocks/term-locations/index.js:162
+msgid "Select a taxonomy in the sidebar."
+msgstr ""
+
+#: blocks/term-locations/index.js:164
+#, javascript-format
+msgid "Showing locations for %d selected term."
+msgid_plural "Showing locations for %d selected terms."
+msgstr[0] ""
+msgstr[1] ""
+
+#: blocks/term-locations/index.js:166
+msgid ""
+"Showing locations for all terms in this taxonomy. Select one or more terms "
+"in the sidebar to narrow the list."
+msgstr ""
+
+#: blocks/location-finder/block.json
+msgctxt "block title"
+msgid "Location Finder"
+msgstr ""
+
+#: blocks/location-finder/block.json
+msgctxt "block description"
+msgid ""
+"Interactive finder: visitor enters a postal code or uses browser location to "
+"find nearby taxonomy terms."
+msgstr ""
+
+#: blocks/location-finder/block.json blocks/nearest-location/block.json
+msgctxt "block keyword"
+msgid "location"
+msgstr ""
+
+#: blocks/location-finder/block.json
+msgctxt "block keyword"
+msgid "distance"
+msgstr ""
+
+#: blocks/location-finder/block.json blocks/nearest-location/block.json
+msgctxt "block keyword"
+msgid "proximity"
+msgstr ""
+
+#: blocks/location-finder/block.json
+msgctxt "block keyword"
+msgid "map"
+msgstr ""
+
+#: blocks/location-finder/block.json
+msgctxt "block keyword"
+msgid "nearby"
+msgstr ""
+
+#: blocks/nearest-location/block.json
+msgctxt "block title"
+msgid "Nearest Location"
+msgstr ""
+
+#: blocks/nearest-location/block.json
+msgctxt "block description"
+msgid ""
+"Compact callout showing the single nearest location to the visitor, resolved "
+"via browser geolocation or a postal code prompt."
+msgstr ""
+
+#: blocks/nearest-location/block.json
+msgctxt "block keyword"
+msgid "nearest"
+msgstr ""
+
+#: blocks/nearest-location/block.json
+msgctxt "block keyword"
+msgid "closest"
+msgstr ""
+
+#: blocks/term-locations/block.json
+msgctxt "block title"
+msgid "Term Locations"
+msgstr ""
+
+#: blocks/term-locations/block.json
+msgctxt "block description"
+msgid ""
+"Static list of all locations belonging to a specific taxonomy term. Updates "
+"automatically when location data changes."
+msgstr ""
+
+#: blocks/term-locations/block.json
+msgctxt "block keyword"
+msgid "locations"
+msgstr ""
+
+#: blocks/term-locations/block.json
+msgctxt "block keyword"
+msgid "addresses"
+msgstr ""
+
+#: blocks/term-locations/block.json
+msgctxt "block keyword"
+msgid "term"
+msgstr ""
+
+#: blocks/term-locations/block.json
+msgctxt "block keyword"
+msgid "taxonomy"
+msgstr ""
