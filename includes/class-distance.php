@@ -1,6 +1,6 @@
 <?php
 /**
- * Distance calculation, centroid lookup, coordinate validation, and public API.
+ * Distance calculation, centroid lookup and coordinate validation.
  *
  * @package AsCrowFlies
  * @since   1.0.0
@@ -12,8 +12,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class ATCF_Distance {
 
-	const EARTH_RADIUS_KM    = 6371.0;
-	const KM_PER_MILE        = 1.60934;
+	const EARTH_RADIUS_KM = 6371.0;
+	const KM_PER_MILE     = 1.60934;
+
+	/** Feet in a kilometer. */
+	const FEET_PER_KM = 3280.84;
+
+	/**
+	 * A distance unit, 'miles' or 'km'; anything else gives the site's default unit.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $unit Requested unit.
+	 * @return string
+	 */
+	public static function valid_unit( $unit ): string {
+		return in_array( $unit, array( 'miles', 'km' ), true ) ? $unit : (string) get_option( 'atcf_distance_units', 'miles' );
+	}
+
+	/**
+	 * A short distance in the unit's small sub-unit (feet for miles, meters for km), in km.
+	 * Used for the location-matching and import-conflict radii.
+	 *
+	 * @since 1.0.0
+	 * @param float  $value Distance in feet or meters.
+	 * @param string $unit  'miles' (feet) or 'km' (meters).
+	 * @return float
+	 */
+	public static function sub_unit_to_km( float $value, string $unit ): float {
+		return 'km' === $unit ? $value / 1000.0 : $value / self::FEET_PER_KM;
+	}
 
 	// --------------------------------------------------------------------------
 	// Public API
@@ -34,7 +61,7 @@ class ATCF_Distance {
 	 */
 	public static function get_term_ids_within_radius(
 		string $postal_code,
-		float  $radius,
+		float $radius,
 		string $unit = 'miles',
 		string $taxonomy = '',
 		string $country = 'US'
@@ -54,7 +81,10 @@ class ATCF_Distance {
 			$centroid['lng'],
 			$radius,
 			$unit,
-			array( 'taxonomy' => $taxonomy, 'country' => $country )
+			array(
+				'taxonomy' => $taxonomy,
+				'country' => $country,
+			)
 		);
 
 		$term_ids = array_values(
@@ -83,6 +113,8 @@ class ATCF_Distance {
 	 * @param float  $radius      Search radius.
 	 * @param string $unit        'miles' or 'km'.
 	 * @param array  $args {
+	 *   Query arguments.
+	 *
 	 *   @type string  $taxonomy  Limit to this taxonomy slug.
 	 *   @type int     $term_id   Limit to a single term ID.
 	 *   @type int[]   $term_ids  Limit to these term IDs (takes precedence over term_id when non-empty).
@@ -96,9 +128,9 @@ class ATCF_Distance {
 	 */
 	public static function get_locations_within_radius(
 		string $postal_code,
-		float  $radius,
+		float $radius,
 		string $unit = 'miles',
-		array  $args = array()
+		array $args = array()
 	): array {
 		$lat = $args['lat'] ?? null;
 		$lng = $args['lng'] ?? null;
@@ -107,7 +139,7 @@ class ATCF_Distance {
 			$ref_lat = (float) $lat;
 			$ref_lng = (float) $lng;
 		} else {
-			$country = $args['country'] ?? 'US';
+			$country     = $args['country'] ?? 'US';
 			$postal_code = self::normalize_postal_code( $postal_code, $country );
 			if ( '' === $postal_code ) {
 				return array();
@@ -236,10 +268,10 @@ class ATCF_Distance {
 		$address_parts = array_filter( array(
 			$location->address_line_normalized ?? $location->address_line ?? '',
 			$location->locality ?? '',
-			$location->region   ?? '',
+			$location->region ?? '',
 			$location->postal_code ?? '',
 		) );
-		$address_str = implode( ', ', $address_parts );
+		$address_str   = implode( ', ', $address_parts );
 
 		switch ( $provider ) {
 			case 'apple':
@@ -305,10 +337,10 @@ class ATCF_Distance {
 	 */
 	public static function the_distance(
 		$location,
-		string $unit           = 'miles',
-		string $less_than_one  = '',
-		string $one            = '',
-		string $more_than_one  = ''
+		string $unit = 'miles',
+		string $less_than_one = '',
+		string $one = '',
+		string $more_than_one = ''
 	): string {
 		if ( '' === $less_than_one ) {
 			$less_than_one = 'km' === $unit
@@ -348,7 +380,11 @@ class ATCF_Distance {
 	 * Returns the single closest centroid in the country. There is no implicit
 	 * distance limit; the returned `distance_km` lets callers judge proximity, and
 	 * the optional `$max_km` bound makes the method return null when the nearest
-	 * centroid is farther than that.
+	 * centroid is farther than that. Countries whose centroids are disabled have none.
+	 *
+	 * The route that calls this is public, so the search first looks inside small
+	 * bounding boxes around the point (cheap comparisons, distance computed only for the
+	 * rows inside) and scans the whole country only when they hold no close enough match.
 	 *
 	 * @since 1.0.0
 	 * @param float  $lat     Latitude.
@@ -359,11 +395,54 @@ class ATCF_Distance {
 	 *                    (or beyond $max_km).
 	 */
 	public static function get_nearest_postal_code( float $lat, float $lng, string $country = 'US', float $max_km = 0.0 ): ?array {
-		global $wpdb;
-
-		if ( ! self::is_valid_coordinate( $lat, $lng ) ) {
+		$country = strtoupper( $country );
+		if ( ! self::is_valid_coordinate( $lat, $lng ) || in_array( $country, self::get_disabled_countries(), true ) ) {
 			return null;
 		}
+
+		$row = null;
+		foreach ( array( 110.0, 550.0, 0.0 ) as $box_km ) {
+			$row = self::nearest_centroid( $lat, $lng, $country, $box_km );
+			// The box holds every point within about $box_km of the center (bounding_box()
+			// sizes longitude at the center's latitude, so keep a margin): a match closer
+			// than that is the nearest overall, and nothing outside it is within a $max_km
+			// that small.
+			$inner_km = 0.9 * $box_km;
+			if ( 0.0 === $box_km || ( $row && (float) $row->distance_km <= $inner_km ) || ( $max_km > 0 && $max_km <= $inner_km ) ) {
+				break;
+			}
+		}
+
+		if ( ! $row || ( $max_km > 0 && (float) $row->distance_km > $max_km ) ) {
+			return null;
+		}
+
+		return array(
+			'postal_code' => $row->postal_code,
+			'country'     => $row->country,
+			'distance_km' => (float) $row->distance_km,
+		);
+	}
+
+	/**
+	 * The centroid nearest a point within a box around it, or in the whole country.
+	 *
+	 * @since 1.0.0
+	 * @param float  $lat       Latitude.
+	 * @param float  $lng       Longitude.
+	 * @param string $country   Country code.
+	 * @param float  $radius_km Box half-size in km (see bounding_box()); 0 for the whole country.
+	 * @return object|null Row with postal_code, country, distance_km.
+	 */
+	private static function nearest_centroid( float $lat, float $lng, string $country, float $radius_km ): ?object {
+		global $wpdb;
+
+		$box = $radius_km > 0
+			? self::bounding_box( $lat, $lng, $radius_km )
+			: array(
+				'lat_min' => -90.0,
+				'lat_max' => 90.0,
+			);
 
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
@@ -374,28 +453,17 @@ class ATCF_Distance {
 				     sin(radians(%f)) * sin(radians(lat))
 				 ) ) ) ) AS distance_km
 				 FROM {$wpdb->prefix}atcf_postal_centroids
-				 WHERE country = %s
+				 WHERE country = %s AND lat BETWEEN %f AND %f AND lng BETWEEN %f AND %f
 				 ORDER BY distance_km ASC
 				 LIMIT 1",
 				self::EARTH_RADIUS_KM,
 				$lat, $lng, $lat,
-				$country
+				$country,
+				$box['lat_min'], $box['lat_max'],
+				$box['lng_min'] ?? -180.0, $box['lng_max'] ?? 180.0
 			)
 		);
-
-		if ( ! $row ) {
-			return null;
-		}
-
-		if ( $max_km > 0 && (float) $row->distance_km > $max_km ) {
-			return null;
-		}
-
-		return array(
-			'postal_code' => $row->postal_code,
-			'country'     => $row->country,
-			'distance_km' => (float) $row->distance_km,
-		);
+		return $row ? $row : null;
 	}
 
 	// --------------------------------------------------------------------------
@@ -435,7 +503,7 @@ class ATCF_Distance {
 
 			case 'GB':
 				$postal_code = strtoupper( preg_replace( '/\s+/', '', $postal_code ) );
-				$pattern     = atcf_get_postal_code_format( 'GB' );
+				$pattern     = self::postal_code_format( 'GB' );
 				return ( $pattern && preg_match( $pattern, $postal_code ) ) ? $postal_code : '';
 
 			default:
@@ -449,6 +517,8 @@ class ATCF_Distance {
 
 	/**
 	 * Check that lat/lng values are within valid ranges.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param float $lat Latitude.
 	 * @param float $lng Longitude.
@@ -466,6 +536,8 @@ class ATCF_Distance {
 	/**
 	 * Look up a centroid by postal code and country.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param string $postal_code Normalized postal code.
 	 * @param string $country     Country code.
 	 * @return array{lat: float, lng: float}|null
@@ -474,7 +546,7 @@ class ATCF_Distance {
 		global $wpdb;
 
 		static $cache = array();
-		$key = $country . ':' . $postal_code;
+		$key          = $country . ':' . $postal_code;
 
 		if ( array_key_exists( $key, $cache ) ) {
 			return $cache[ $key ];
@@ -492,12 +564,17 @@ class ATCF_Distance {
 			)
 		);
 
-		$cache[ $key ] = $row ? array( 'lat' => (float) $row->lat, 'lng' => (float) $row->lng ) : null;
+		$cache[ $key ] = $row ? array(
+			'lat' => (float) $row->lat,
+			'lng' => (float) $row->lng,
+		) : null;
 		return $cache[ $key ];
 	}
 
 	/**
 	 * Run the core distance query and return augmented location rows.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param float  $ref_lat Reference latitude.
 	 * @param float  $ref_lng Reference longitude.
@@ -508,11 +585,11 @@ class ATCF_Distance {
 	 * @return array[]
 	 */
 	private static function query_locations_near(
-		float  $ref_lat,
-		float  $ref_lng,
-		float  $radius,
+		float $ref_lat,
+		float $ref_lng,
+		float $radius,
 		string $unit,
-		array  $args
+		array $args
 	): array {
 		global $wpdb;
 
@@ -523,7 +600,9 @@ class ATCF_Distance {
 		$where  = array();
 		$params = array(
 			self::EARTH_RADIUS_KM,
-			$ref_lat, $ref_lng, $ref_lat,
+			$ref_lat,
+			$ref_lng,
+			$ref_lat,
 		);
 
 		if ( ! empty( $args['taxonomy'] ) ) {
@@ -634,6 +713,8 @@ class ATCF_Distance {
 	/**
 	 * Spherical law of cosines — great-circle distance in km between two coordinates.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param float $lat1 Latitude 1.
 	 * @param float $lng1 Longitude 1.
 	 * @param float $lat2 Latitude 2.
@@ -657,6 +738,8 @@ class ATCF_Distance {
 
 	/**
 	 * Return country codes for which centroid data is disabled.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @return string[]
 	 */
@@ -682,576 +765,76 @@ class ATCF_Distance {
 		$cache = $disabled;
 		return $cache;
 	}
-}
-
-// --------------------------------------------------------------------------
-// Public API functions
-// --------------------------------------------------------------------------
-
-/**
- * Return term IDs within radius of a postal code.
- *
- * @since 1.0.0
- * @param string $postal_code Reference postal code.
- * @param float  $radius      Search radius.
- * @param string $unit        'miles' or 'km'.
- * @param string $taxonomy    Taxonomy slug to limit; empty = all.
- * @param string $country     Country code. Default 'US'.
- * @return int[]
- */
-function atcf_get_term_ids_within_radius(
-	string $postal_code,
-	float  $radius,
-	string $unit = 'miles',
-	string $taxonomy = '',
-	string $country = 'US'
-): array {
-	return ATCF_Distance::get_term_ids_within_radius( $postal_code, $radius, $unit, $taxonomy, $country );
-}
-
-/**
- * Return full location rows within radius of a reference point.
- *
- * @since 1.0.0
- * @param string $postal_code Reference postal code (ignored when lat/lng in $args).
- * @param float  $radius      Search radius.
- * @param string $unit        'miles' or 'km'.
- * @param array  $args        Optional: taxonomy, term_id, country, limit, orderby, lat, lng.
- * @return array[]
- */
-function atcf_get_locations_within_radius(
-	string $postal_code,
-	float  $radius,
-	string $unit = 'miles',
-	array  $args = array()
-): array {
-	return ATCF_Distance::get_locations_within_radius( $postal_code, $radius, $unit, $args );
-}
-
-/**
- * Check whether a single location is within radius of a coordinate pair.
- *
- * @since 1.0.0
- * @param object|array $location Location row.
- * @param float        $lat      Reference latitude.
- * @param float        $lng      Reference longitude.
- * @param float        $radius   Search radius.
- * @param string       $unit     'miles' or 'km'.
- * @return bool
- */
-function atcf_is_within_radius( $location, float $lat, float $lng, float $radius, string $unit = 'miles' ): bool {
-	return ATCF_Distance::is_within_radius( $location, $lat, $lng, $radius, $unit );
-}
-
-/**
- * Return a directions URL for a location.
- *
- * @since 1.0.0
- * @param object|array $location Location row.
- * @param string       $provider 'google' (default), 'apple', 'osm', 'waze', 'geo'.
- * @return string
- */
-function atcf_get_directions_url( $location, string $provider = 'google' ): string {
-	return ATCF_Distance::get_directions_url( $location, $provider );
-}
-
-/**
- * Resolve a directions provider slug to a valid value.
- *
- * @since 1.0.0
- * @param string $pref Explicit provider slug, or '' to use the site setting.
- * @return string One of: 'google', 'apple', 'waze', 'osm', 'geo'.
- */
-function atcf_resolve_directions_provider( string $pref = '' ): string {
-	return ATCF_Distance::resolve_provider( $pref );
-}
-
-/**
- * Return numeric distance from a location row.
- *
- * @since 1.0.0
- * @param object|array $location Location row with distance_km/distance_miles set.
- * @param string       $unit     'miles' or 'km'.
- * @return float|null
- */
-function atcf_get_the_distance( $location, string $unit = 'miles' ): ?float {
-	return ATCF_Distance::get_the_distance( $location, $unit );
-}
-
-/**
- * Echo a human-readable distance string.
- *
- * @since 1.0.0
- * @param object|array $location      Location row.
- * @param string       $unit          'miles' or 'km'.
- * @param string       $less_than_one String for < 1 unit.
- * @param string       $one           String for ~1 unit.
- * @param string       $more_than_one sprintf pattern for > 1 unit.
- */
-function atcf_the_distance(
-	$location,
-	string $unit          = 'miles',
-	string $less_than_one = '',
-	string $one           = '',
-	string $more_than_one = ''
-): void {
-	echo esc_html( ATCF_Distance::the_distance( $location, $unit, $less_than_one, $one, $more_than_one ) );
-}
-
-/**
- * Find the nearest postal code to a coordinate pair.
- *
- * @since 1.0.0
- * @param float  $lat     Latitude.
- * @param float  $lng     Longitude.
- * @param string $country Country code. Default 'US'.
- * @param float  $max_km  Optional maximum distance in km; 0 (default) = no limit.
- * @return array|null Array with postal_code, country, distance_km; or null.
- */
-function atcf_get_nearest_postal_code( float $lat, float $lng, string $country = 'US', float $max_km = 0.0 ): ?array {
-	return ATCF_Distance::get_nearest_postal_code( $lat, $lng, $country, $max_km );
-}
-
-/**
- * Return the centroid coordinates for a postal code.
- *
- * @since 1.0.0
- * @param string $postal_code Postal code (should already be normalized/uppercased).
- * @param string $country     ISO 3166-1 alpha-2 country code. Default 'US'.
- * @return array{lat: float, lng: float}|null Coordinates, or null if not found.
- */
-function atcf_get_postal_centroid( string $postal_code, string $country = 'US' ): ?array {
-	return ATCF_Distance::get_centroid( $postal_code, $country );
-}
-
-/**
- * Return all term IDs in a taxonomy that have at least one As the Crow Flies location.
- *
- * @since 1.0.0
- * @param string $taxonomy Taxonomy slug.
- * @return int[]
- */
-function atcf_get_term_ids_with_locations( string $taxonomy ): array {
-	$cache_key = 'term_ids_with_locations_' . $taxonomy;
-	$cached    = wp_cache_get( $cache_key, 'atcf' );
-	if ( false !== $cached ) {
-		return $cached;
-	}
-	global $wpdb;
-	$rows   = $wpdb->get_col( $wpdb->prepare(
-		"SELECT DISTINCT term_id FROM {$wpdb->prefix}atcf_locations WHERE taxonomy = %s",
-		$taxonomy
-	) );
-	$result = array_map( 'intval', $rows );
-	// Invalidated on atcf_location_changed (see ATCF_Admin::flush_location_caches()), including the
-	// unscoped ('') form fired by bulk operations, which flushes every taxonomy's key. The
-	// 5-minute TTL is only a safety net.
-	wp_cache_set( $cache_key, $result, 'atcf', 5 * MINUTE_IN_SECONDS );
-	return $result;
-}
-
-/**
- * Find local terms whose stored locations match any location in the given list.
- *
- * Compares using the criteria configured in Settings → General → Location Matching.
- * Input locations should be Schema.org Place objects as returned by the htax_locations
- * REST field on HyperTaxonomy term responses.
- *
- * Matching mode:
- *   'address' — normalize and compare combined address (line1 + line2) + postal code + country.
- *   'coords'  — compare coordinates; exact when radius = 0, proximity when radius > 0.
- *   'either'  — address OR coordinates (union of both).
- *   'both'    — address AND coordinates (intersection; local location must satisfy both).
- *
- * Locations missing the fields required by the active mode are silently skipped.
- * Local locations with blank address (when address matching applies) or blank
- * coordinates (when coordinate matching applies) are excluded from results.
- *
- * @since 1.0.0
- * @param array[] $schema_locations Array of Schema.org Place objects from htax_locations.
- * @return int[]  Deduplicated local term IDs with matching locations. Empty on no match.
- */
-function atcf_find_terms_by_location( array $schema_locations ): array {
-	global $wpdb;
-
-	if ( empty( $schema_locations ) || ! class_exists( 'ATCF_Locations' ) ) {
-		return array();
-	}
-
-	$mode = (string) get_option( 'atcf_location_match_mode', 'either' );
-	if ( ! in_array( $mode, array( 'address', 'coords', 'either', 'both' ), true ) ) {
-		$mode = 'either';
-	}
-
-	$require_label_address = (bool) get_option( 'atcf_match_require_label_address', false );
-	$require_label_coords  = (bool) get_option( 'atcf_match_require_label_coords',  false );
-
-	$table     = $wpdb->prefix . 'atcf_locations';
-	$units     = (string) get_option( 'atcf_distance_units', 'miles' );
-	$raw_rad   = (float) get_option( 'atcf_find_terms_radius', 50.0 );
-	$radius_km = 'km' === $units ? $raw_rad : $raw_rad * ATCF_Distance::KM_PER_MILE;
-
-	$term_ids = array();
-
-	foreach ( $schema_locations as $place ) {
-		if ( ! is_array( $place ) ) {
-			continue;
-		}
-
-		$geo     = $place['schema:geo']     ?? array();
-		$addr    = $place['schema:address'] ?? array();
-		$label   = sanitize_text_field( $place['schema:name'] ?? '' );
-		$country = strtoupper( sanitize_text_field( $addr['schema:addressCountry'] ?? '' ) );
-		$postal  = ATCF_Distance::normalize_postal_code(
-			sanitize_text_field( $addr['schema:postalCode'] ?? '' ),
-			$country
-		);
-
-		// schema:streetAddress already combines line1 and line2 with a comma separator.
-		$raw_street  = sanitize_text_field( $addr['schema:streetAddress'] ?? '' );
-		$street_norm = ATCF_Locations::normalize_address_line1( $raw_street );
-
-		$lat = isset( $geo['schema:latitude'] )  && '' !== (string) $geo['schema:latitude']
-			? (float) $geo['schema:latitude']  : null;
-		$lng = isset( $geo['schema:longitude'] ) && '' !== (string) $geo['schema:longitude']
-			? (float) $geo['schema:longitude'] : null;
-
-		$has_address = '' !== $street_norm && '' !== $postal && '' !== $country;
-		$has_coords  = null !== $lat && null !== $lng;
-
-		if ( 'address' === $mode && ! $has_address ) { continue; }
-		if ( 'coords'  === $mode && ! $has_coords  ) { continue; }
-		if ( 'both'    === $mode && ( ! $has_address || ! $has_coords ) ) { continue; }
-		if ( 'either'  === $mode && ! $has_address && ! $has_coords ) { continue; }
-
-		$from_address = array();
-		$from_coords  = array();
-
-		// --- Address criterion ---
-		if ( $has_address && in_array( $mode, array( 'address', 'either', 'both' ), true ) ) {
-			$candidates = $wpdb->get_results( $wpdb->prepare(
-				"SELECT term_id, address_line, address_line2, label
-				   FROM {$table}
-				  WHERE postal_code = %s AND country = %s AND address_line != ''",
-				$postal, $country
-			) );
-			foreach ( $candidates as $row ) {
-				$combined = trim( $row->address_line . ' ' . $row->address_line2 );
-				$row_norm = ATCF_Locations::normalize_address_line1( $combined );
-				if ( '' === $row_norm || $row_norm !== $street_norm ) {
-					continue;
-				}
-				if ( $require_label_address
-					&& strtolower( trim( $row->label ) ) !== strtolower( $label ) ) {
-					continue;
-				}
-				$from_address[ (int) $row->term_id ] = true;
-			}
-		}
-
-		// --- Coordinates criterion ---
-		if ( $has_coords && in_array( $mode, array( 'coords', 'either', 'both' ), true ) ) {
-			if ( $radius_km <= 0.0 ) {
-				// Exact match at the columns' own DECIMAL(10,7) precision. The values are
-				// passed as 7-decimal strings because wpdb's %f placeholder formats only
-				// 6 decimals, which would never equal a stored 7th decimal digit.
-				$rows = $wpdb->get_results( $wpdb->prepare(
-					"SELECT term_id, label FROM {$table} WHERE lat = CAST( %s AS DECIMAL(10,7) ) AND lng = CAST( %s AS DECIMAL(10,7) )",
-					number_format( (float) $lat, 7, '.', '' ),
-					number_format( (float) $lng, 7, '.', '' )
-				) );
-				foreach ( $rows as $row ) {
-					if ( $require_label_coords
-						&& strtolower( trim( $row->label ) ) !== strtolower( $label ) ) {
-						continue;
-					}
-					$from_coords[ (int) $row->term_id ] = true;
-				}
-			} else {
-				$box        = ATCF_Distance::bounding_box( $lat, $lng, $radius_km );
-				$lng_filter = null !== $box['lng_min']
-					? $wpdb->prepare( 'AND lng BETWEEN %f AND %f', $box['lng_min'], $box['lng_max'] )
-					: '';
-				$candidates = $wpdb->get_results( $wpdb->prepare(
-					"SELECT term_id, lat, lng, label FROM {$table}
-					  WHERE lat IS NOT NULL AND lng IS NOT NULL
-					    AND lat BETWEEN %f AND %f {$lng_filter}",
-					$box['lat_min'], $box['lat_max']
-				) );
-				foreach ( $candidates as $row ) {
-					if ( ATCF_Distance::great_circle_distance( $lat, $lng, (float) $row->lat, (float) $row->lng ) > $radius_km ) {
-						continue;
-					}
-					if ( $require_label_coords
-						&& strtolower( trim( $row->label ) ) !== strtolower( $label ) ) {
-						continue;
-					}
-					$from_coords[ (int) $row->term_id ] = true;
-				}
-			}
-		}
-
-		// Combine according to mode: AND-mode intersects, all others union.
-		$matched = 'both' === $mode
-			? array_intersect_key( $from_address, $from_coords )
-			: ( $from_address + $from_coords );
-
-		foreach ( array_keys( $matched ) as $tid ) {
-			if ( $tid > 0 ) {
-				$term_ids[] = $tid;
-			}
-		}
-	}
-
-	return array_values( array_unique( array_filter( $term_ids ) ) );
-}
-
-/**
- * Return the visitor's location as reported by the site's CDN in request headers.
- *
- * Cloudflare adds CF-IPLatitude / CF-IPLongitude (plus CF-IPCountry and
- * CF-Postal-Code) when its "Add visitor location headers" managed transform is on.
- * No third party is contacted, so this is used even when IP geolocation is disabled.
- * Other CDNs can be mapped with the atcf_cdn_location filter.
- *
- * @since 1.0.0
- * @return array{lat: float, lng: float, country: string, postal_code: string}|null
- */
-function atcf_get_cdn_location(): ?array {
-	$location = null;
-	$lat      = isset( $_SERVER['HTTP_CF_IPLATITUDE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPLATITUDE'] ) ) : '';
-	$lng      = isset( $_SERVER['HTTP_CF_IPLONGITUDE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPLONGITUDE'] ) ) : '';
-	if ( is_numeric( $lat ) && is_numeric( $lng ) && abs( (float) $lat ) <= 90 && abs( (float) $lng ) <= 180 ) {
-		$location = array(
-			'lat'         => (float) $lat,
-			'lng'         => (float) $lng,
-			'country'     => strtoupper( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ?? '' ) ) ),
-			'postal_code' => sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_POSTAL_CODE'] ?? '' ) ),
-		);
-	}
 
 	/**
-	 * Filter the visitor location taken from CDN request headers.
+	 * Return a regex pattern that validates postal codes for a given country.
+	 *
+	 * Used by callers (e.g. HyperTaxonomy's geo search field) to validate user
+	 * input before submission and to distinguish postal codes from term slugs in
+	 * queries like `near:X`. Returns null for countries without a known format —
+	 * callers should treat that as "no validation possible."
+	 *
+	 * Patterns are intentionally permissive (they signal the correct format, not
+	 * exhaustively validate every edge case) and match against the uppercase form
+	 * of the input.
 	 *
 	 * @since 1.0.0
-	 * @param array|null $location { lat, lng, country, postal_code } or null.
+	 * @param string $country ISO 3166-1 alpha-2 country code (e.g. 'US', 'CA').
+	 * @return string|null PCRE pattern anchored with ^ and $, or null.
 	 */
-	$location = apply_filters( 'atcf_cdn_location', $location );
-	return is_array( $location ) && isset( $location['lat'], $location['lng'] ) ? $location : null;
-}
-
-/**
- * Return the visitor's location for "near me" features — the one place the location
- * chain is defined, used by As the Crow Flies' shortcodes, blocks and REST endpoint and by
- * HyperTaxonomy's near:me searches.
- *
- * Order (most precise / most explicitly given first):
- *   1. 'browser'  — coordinates the page's script sent with the request
- *                   (_atcf_lat / _atcf_lng; see atcfGeo.getBrowserLocation()),
- *   2. 'cdn'      — the site's CDN location headers (no third party involved),
- *   3. 'ip'       — the IP geolocation provider (when enabled in settings),
- *   4. 'fallback' — the "Fallback location" setting.
- * A place the visitor typed (postal code, term) is not part of the chain: callers use it
- * instead of calling this. The 'source' key tells callers which step answered, e.g. to
- * tell the visitor that results are near the fallback location.
- *
- * @since 1.0.0
- * @param bool $include_request Whether to consider coordinates sent with the request.
- * @return array{lat: float, lng: float, country: string, postal_code: string, source: string}|null
- *         null when no step answers.
- */
-function atcf_get_visitor_location( bool $include_request = true ): ?array {
-	if ( $include_request && isset( $_REQUEST['_atcf_lat'], $_REQUEST['_atcf_lng'] )
-		&& is_numeric( $_REQUEST['_atcf_lat'] ) && is_numeric( $_REQUEST['_atcf_lng'] )
-		&& ATCF_Distance::is_valid_coordinate( (float) $_REQUEST['_atcf_lat'], (float) $_REQUEST['_atcf_lng'] ) ) {
-		return array(
-			'lat'         => (float) $_REQUEST['_atcf_lat'],
-			'lng'         => (float) $_REQUEST['_atcf_lng'],
-			'country'     => '',
-			'postal_code' => '',
-			'source'      => 'browser',
+	public static function postal_code_format( string $country ): ?string {
+		$formats = array(
+			'US' => '/^\d{5}(-\d{4})?$/',
+			'CA' => '/^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/',
+			'GB' => '/^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$/',
+			'AU' => '/^\d{4}$/',
+			'NZ' => '/^\d{4}$/',
+			'DE' => '/^\d{5}$/',
+			'FR' => '/^\d{5}$/',
+			'IT' => '/^\d{5}$/',
+			'ES' => '/^\d{5}$/',
+			'NL' => '/^\d{4}\s?[A-Z]{2}$/',
+			'BE' => '/^\d{4}$/',
+			'CH' => '/^\d{4}$/',
+			'AT' => '/^\d{4}$/',
+			'SE' => '/^\d{3}\s?\d{2}$/',
+			'NO' => '/^\d{4}$/',
+			'DK' => '/^\d{4}$/',
+			'FI' => '/^\d{5}$/',
+			'PT' => '/^\d{4}(-\d{3})?$/',
+			'PL' => '/^\d{2}-\d{3}$/',
+			'CZ' => '/^\d{3}\s?\d{2}$/',
+			'SK' => '/^\d{3}\s?\d{2}$/',
+			'HU' => '/^\d{4}$/',
+			'RO' => '/^\d{6}$/',
+			'BG' => '/^\d{4}$/',
+			'HR' => '/^\d{5}$/',
+			'RS' => '/^\d{5}$/',
+			'GR' => '/^\d{3}\s?\d{2}$/',
+			'TR' => '/^\d{5}$/',
+			'JP' => '/^\d{3}-\d{4}$/',
+			'CN' => '/^\d{6}$/',
+			'IN' => '/^\d{6}$/',
+			'BR' => '/^\d{5}-?\d{3}$/',
+			'MX' => '/^\d{5}$/',
+			'AR' => '/^[A-Z]\d{4}[A-Z]{3}$/',
+			'ZA' => '/^\d{4}$/',
+			'SG' => '/^\d{6}$/',
+			'MY' => '/^\d{5}$/',
+			'ID' => '/^\d{5}$/',
+			'PH' => '/^\d{4}$/',
+			'TH' => '/^\d{5}$/',
+			'KR' => '/^\d{5}$/',
+			'TW' => '/^\d{3}(\d{2})?$/',
+			'HK' => null, // No postal codes.
+			'IE' => '/^[A-Z\d]{3}\s?[A-Z\d]{4}$/',
+			'IL' => '/^\d{7}$/',
+			'RU' => '/^\d{6}$/',
+			'UA' => '/^\d{5}$/',
+			'SA' => '/^\d{5}(-\d{4})?$/',
+			'AE' => null, // No postal codes.
 		);
+
+		return $formats[ strtoupper( $country ) ] ?? null;
 	}
-	$cdn = atcf_get_cdn_location();
-	if ( $cdn ) {
-		return $cdn + array( 'source' => 'cdn' );
-	}
-	$ip = atcf_get_ip_location();
-	if ( $ip ) {
-		return $ip + array( 'source' => 'ip' );
-	}
-	$fallback = get_option( 'atcf_fallback_location', array() );
-	if ( is_array( $fallback ) && isset( $fallback['lat'], $fallback['lng'] ) ) {
-		return array(
-			'lat'         => (float) $fallback['lat'],
-			'lng'         => (float) $fallback['lng'],
-			'country'     => '',
-			'postal_code' => '',
-			'source'      => 'fallback',
-		);
-	}
-	return null;
-}
-
-/**
- * Return the visitor's approximate location from their IP address.
- *
- * Uses the site's CDN location headers when present (atcf_get_cdn_location()), otherwise
- * the configured provider (FreeIPAPI by default — free, no key required). Provider
- * results are cached in a WordPress transient keyed by the visitor's IP. Returns null
- * when neither is available: IP geolocation disabled in settings, the IP cannot be
- * determined (e.g. a private address), or the API call fails.
- *
- * @since 1.0.0
- * @return array{lat: float, lng: float, country: string, postal_code: string}|null
- */
-function atcf_get_ip_location(): ?array {
-	$cdn = atcf_get_cdn_location();
-	if ( $cdn ) {
-		return $cdn;
-	}
-	if ( ! get_option( 'atcf_ip_geo_enabled', true ) ) {
-		return null;
-	}
-
-	$ip_headers = apply_filters( 'atcf_ip_headers', array( 'REMOTE_ADDR' ) );
-	$ip = '';
-	foreach ( $ip_headers as $header ) {
-		$val = sanitize_text_field( wp_unslash( $_SERVER[ $header ] ?? '' ) );
-		if ( '' !== $val && filter_var( $val, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-			$ip = $val;
-			break;
-		}
-	}
-	if ( '' === $ip ) {
-		return null;
-	}
-
-	$provider  = (string) get_option( 'atcf_ip_geo_provider', 'freeipapi' );
-	$cache_key = 'atcf_ip_' . md5( $provider . $ip );
-	$cached    = get_transient( $cache_key );
-	if ( false !== $cached ) {
-		return $cached ?: null;
-	}
-
-	switch ( $provider ) {
-		case 'ipapi':
-			$url = 'https://ipapi.co/' . rawurlencode( $ip ) . '/json/';
-			break;
-		case 'ipwho':
-			$url = 'https://ipwho.is/' . rawurlencode( $ip );
-			break;
-		default:
-			$url = 'https://freeipapi.com/api/json/' . rawurlencode( $ip );
-			break;
-	}
-
-	$response = wp_remote_get( $url, array( 'timeout' => 3 ) );
-
-	if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-		set_transient( $cache_key, array(), 300 );
-		return null;
-	}
-
-	$body = json_decode( wp_remote_retrieve_body( $response ), true );
-
-	// Provider-specific error signals.
-	if ( ! empty( $body['error'] ) || ( isset( $body['success'] ) && ! $body['success'] ) ) {
-		set_transient( $cache_key, array(), 300 );
-		return null;
-	}
-
-	if ( ! isset( $body['latitude'], $body['longitude'] )
-		|| '' === (string) $body['latitude']
-		|| '' === (string) $body['longitude'] ) {
-		set_transient( $cache_key, array(), 300 );
-		return null;
-	}
-
-	// FreeIPAPI uses 'countryCode'/'zipCode'; ipapi.co and ipwho.is use 'country_code'/'postal'.
-	$country     = 'freeipapi' === $provider ? ( $body['countryCode'] ?? 'US' ) : ( $body['country_code'] ?? 'US' );
-	$postal_code = 'freeipapi' === $provider ? ( $body['zipCode'] ?? '' ) : ( $body['postal'] ?? '' );
-
-	$result = array(
-		'lat'         => (float) $body['latitude'],
-		'lng'         => (float) $body['longitude'],
-		'country'     => strtoupper( sanitize_text_field( $country ) ),
-		'postal_code' => sanitize_text_field( $postal_code ),
-	);
-
-	$ttl = (int) get_option( 'atcf_ip_geo_ttl', 86400 );
-	set_transient( $cache_key, $result, $ttl );
-	return $result;
-}
-
-/**
- * Return a regex pattern that validates postal codes for a given country.
- *
- * Used by callers (e.g. HyperTaxonomy's geo search field) to validate user
- * input before submission and to distinguish postal codes from term slugs in
- * queries like `near:X`. Returns null for countries without a known format —
- * callers should treat that as "no validation possible."
- *
- * Patterns are intentionally permissive (they signal the correct format, not
- * exhaustively validate every edge case) and match against the uppercase form
- * of the input.
- *
- * @since 1.0.0
- * @param string $country ISO 3166-1 alpha-2 country code (e.g. 'US', 'CA').
- * @return string|null PCRE pattern anchored with ^ and $, or null.
- */
-function atcf_get_postal_code_format( string $country ): ?string {
-	$formats = array(
-		'US' => '/^\d{5}(-\d{4})?$/',
-		'CA' => '/^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/',
-		'GB' => '/^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$/',
-		'AU' => '/^\d{4}$/',
-		'NZ' => '/^\d{4}$/',
-		'DE' => '/^\d{5}$/',
-		'FR' => '/^\d{5}$/',
-		'IT' => '/^\d{5}$/',
-		'ES' => '/^\d{5}$/',
-		'NL' => '/^\d{4}\s?[A-Z]{2}$/',
-		'BE' => '/^\d{4}$/',
-		'CH' => '/^\d{4}$/',
-		'AT' => '/^\d{4}$/',
-		'SE' => '/^\d{3}\s?\d{2}$/',
-		'NO' => '/^\d{4}$/',
-		'DK' => '/^\d{4}$/',
-		'FI' => '/^\d{5}$/',
-		'PT' => '/^\d{4}(-\d{3})?$/',
-		'PL' => '/^\d{2}-\d{3}$/',
-		'CZ' => '/^\d{3}\s?\d{2}$/',
-		'SK' => '/^\d{3}\s?\d{2}$/',
-		'HU' => '/^\d{4}$/',
-		'RO' => '/^\d{6}$/',
-		'BG' => '/^\d{4}$/',
-		'HR' => '/^\d{5}$/',
-		'RS' => '/^\d{5}$/',
-		'GR' => '/^\d{3}\s?\d{2}$/',
-		'TR' => '/^\d{5}$/',
-		'JP' => '/^\d{3}-\d{4}$/',
-		'CN' => '/^\d{6}$/',
-		'IN' => '/^\d{6}$/',
-		'BR' => '/^\d{5}-?\d{3}$/',
-		'MX' => '/^\d{5}$/',
-		'AR' => '/^[A-Z]\d{4}[A-Z]{3}$/',
-		'ZA' => '/^\d{4}$/',
-		'SG' => '/^\d{6}$/',
-		'MY' => '/^\d{5}$/',
-		'ID' => '/^\d{5}$/',
-		'PH' => '/^\d{4}$/',
-		'TH' => '/^\d{5}$/',
-		'KR' => '/^\d{5}$/',
-		'TW' => '/^\d{3}(\d{2})?$/',
-		'HK' => null, // No postal codes.
-		'IE' => '/^[A-Z\d]{3}\s?[A-Z\d]{4}$/',
-		'IL' => '/^\d{7}$/',
-		'RU' => '/^\d{6}$/',
-		'UA' => '/^\d{5}$/',
-		'SA' => '/^\d{5}(-\d{4})?$/',
-		'AE' => null, // No postal codes.
-	);
-
-	return $formats[ strtoupper( $country ) ] ?? null;
 }

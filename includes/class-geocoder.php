@@ -15,9 +15,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class ATCF_Geocoder {
 
-	const CENSUS_API_URL  = 'https://geocoding.geo.census.gov/geocoder/locations/addressbatch';
-	const BATCH_SIZE      = 9999;
-	const HTTP_TIMEOUT    = 60;
+	const CENSUS_API_URL = 'https://geocoding.geo.census.gov/geocoder/locations/addressbatch';
+	// The Census API accepts up to 10,000 addresses per batch, but a batch that large can
+	// take minutes, and a timeout sends every row back to pending. 1,000 finishes well
+	// within the timeout; each hourly run (or Geocode now) takes the next 1,000.
+	const BATCH_SIZE   = 1000;
+	const HTTP_TIMEOUT = 120;
+
+	/** Per-request timeout for Nominatim, so one slow reply can't run far past the fallback budget. */
+	const NOMINATIM_TIMEOUT = 10;
 
 	/**
 	 * Wall-clock budget, in seconds, for the serial, rate-limited (1 req/sec) Nominatim
@@ -30,6 +36,8 @@ class ATCF_Geocoder {
 
 	/**
 	 * Register cron hook.
+	 *
+	 * @since 1.0.0
 	 */
 	public static function register_cron(): void {
 		add_action( 'atcf_geocode_pending', array( __CLASS__, 'run_batch' ) );
@@ -42,6 +50,8 @@ class ATCF_Geocoder {
 	 * If the Nominatim fallback's time budget (MAX_NOMINATIM_FALLBACK_SECONDS) runs out
 	 * partway through, any locations not yet reached are left with geocode_status still
 	 * 'pending' and naturally get picked up by get_pending_geocode_ids() on the next run.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @return int Number of locations actually finalized (written a terminal result) this run.
 	 */
@@ -56,10 +66,11 @@ class ATCF_Geocoder {
 			return 0;
 		}
 
-		$csv     = self::build_request_csv( $locations );
+		$csv = self::build_request_csv( $locations );
 
 		if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
-			error_log( '[ATCF geocoder] Sending CSV to Census API:' . "\n" . $csv );
+			// Counts only: the addresses themselves don't belong in a log file.
+			error_log( '[ATCF geocoder] Sending ' . count( $locations ) . ' address(es) to the Census API.' );
 		}
 
 		$results = self::call_census_api( $csv );
@@ -74,7 +85,7 @@ class ATCF_Geocoder {
 		}
 
 		if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
-			error_log( '[ATCF geocoder] Census API results: ' . wp_json_encode( $results ) );
+			error_log( '[ATCF geocoder] Census API returned ' . count( (array) $results ) . ' result(s).' );
 		}
 
 		return self::apply_results( $locations, $results );
@@ -84,8 +95,13 @@ class ATCF_Geocoder {
 	 * Geocode a specific set of location IDs immediately.
 	 * Used by per-row, bulk, and per-term geocode actions.
 	 * Only US locations are sent to the Census API; others are marked no_match.
+	 * Locations with user-provided coordinates (no geocode status, coordinates set) are
+	 * skipped, so geocoding never overwrites them. The Census requests are sent in chunks
+	 * of BATCH_SIZE, so a failed request reverts only its own chunk to pending.
 	 *
 	 * Subject to the same Nominatim fallback time budget as run_batch() — see its docblock.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param int[] $ids Location IDs to geocode.
 	 * @return int Number of locations actually finalized (written a terminal result).
@@ -94,7 +110,12 @@ class ATCF_Geocoder {
 		if ( empty( $ids ) ) {
 			return 0;
 		}
-		$locations = self::fetch_locations( $ids );
+		$locations = array_filter(
+			self::fetch_locations( $ids ),
+			static function ( $loc ): bool {
+				return ! ( null === $loc->geocode_status && null !== $loc->lat );
+			}
+		);
 		if ( empty( $locations ) ) {
 			return 0;
 		}
@@ -108,19 +129,16 @@ class ATCF_Geocoder {
 			ATCF_Locations::set_geocode_result( $id, 'no_match' );
 		}
 
-		if ( empty( $us_locations ) ) {
-			return count( $non_us_ids );
+		$finalized = count( $non_us_ids );
+		foreach ( array_chunk( $us_locations, self::BATCH_SIZE, true ) as $chunk ) {
+			$results = self::call_census_api( self::build_request_csv( $chunk ) );
+			if ( is_wp_error( $results ) ) {
+				self::mark_all( array_keys( $chunk ), 'pending' );
+				continue;
+			}
+			$finalized += self::apply_results( $chunk, $results );
 		}
-
-		$csv     = self::build_request_csv( $us_locations );
-		$results = self::call_census_api( $csv );
-
-		if ( is_wp_error( $results ) ) {
-			self::mark_all( array_keys( $us_locations ), 'pending' );
-			return count( $non_us_ids );
-		}
-
-		return count( $non_us_ids ) + self::apply_results( $us_locations, $results );
+		return $finalized;
 	}
 
 	// --------------------------------------------------------------------------
@@ -129,6 +147,8 @@ class ATCF_Geocoder {
 
 	/**
 	 * Fetch full location rows for the given IDs.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param int[] $ids Location IDs.
 	 * @return object[]  Keyed by ID.
@@ -143,8 +163,7 @@ class ATCF_Geocoder {
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 		$rows         = $wpdb->get_results(
 			$wpdb->prepare(
-
-				"SELECT id, country, address_line, address_line2, locality, region, postal_code
+				"SELECT id, country, address_line, address_line2, locality, region, postal_code, lat, geocode_status
 				 FROM {$wpdb->prefix}atcf_locations
 				 WHERE id IN ({$placeholders})",
 				$ids
@@ -164,6 +183,8 @@ class ATCF_Geocoder {
 	 * Census format: id, street, city, state, zip (no header row).
 	 * address_line2 is not sent — Census geocodes to building level.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param object[] $locations Keyed by ID.
 	 * @return string CSV string.
 	 */
@@ -173,10 +194,10 @@ class ATCF_Geocoder {
 			fputcsv( $mem, array(
 				$id,
 				$loc->address_line ?? '',
-				$loc->locality     ?? '',
-				$loc->region       ?? '',
-				$loc->postal_code  ?? '',
-			) );
+				$loc->locality ?? '',
+				$loc->region ?? '',
+				$loc->postal_code ?? '',
+			), ',', '"', '' );
 		}
 		rewind( $mem );
 		$csv = stream_get_contents( $mem );
@@ -186,6 +207,8 @@ class ATCF_Geocoder {
 
 	/**
 	 * POST the CSV to the Census Geocoder and return parsed results.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param string $csv CSV payload.
 	 * @return array[]|WP_Error Array keyed by location ID; each value has status and optionally lat/lng/normalized_street.
@@ -236,6 +259,8 @@ class ATCF_Geocoder {
 	 * 3: Match type (Exact/Non_Exact/Tie), 4: Matched address,
 	 * 5: Coordinates "lng,lat" (quoted together), 6: TIGER Line ID, 7: Side
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param string $body Response body.
 	 * @return array[] Keyed by location ID.
 	 */
@@ -244,7 +269,7 @@ class ATCF_Geocoder {
 		$lines   = array_filter( array_map( 'trim', explode( "\n", $body ) ) );
 
 		foreach ( $lines as $line ) {
-			$cols = str_getcsv( $line );
+			$cols = str_getcsv( $line, ',', '"', '' );
 			if ( count( $cols ) < 3 ) {
 				continue;
 			}
@@ -254,7 +279,9 @@ class ATCF_Geocoder {
 				continue;
 			}
 
-			// Column 2 is the match indicator; column 1 is the echoed input address.
+			// Column 2 is the match indicator; column 1 is the echoed input address. A "Tie"
+			// (several equally good matches) comes without coordinates, so like "No_Match"
+			// it goes on to the Nominatim fallback.
 			$match_indicator = strtoupper( trim( $cols[2] ?? '' ) );
 
 			if ( 'MATCH' !== $match_indicator ) {
@@ -262,11 +289,10 @@ class ATCF_Geocoder {
 				continue;
 			}
 
-			$match_type      = strtolower( trim( $cols[3] ?? '' ) );
 			$matched_address = trim( $cols[4] ?? '' );
 			$coords_str      = trim( $cols[5] ?? '' );
 
-			$status = ( 'tie' === $match_type ) ? 'tie' : 'matched';
+			$status = 'matched';
 
 			$lat = null;
 			$lng = null;
@@ -292,7 +318,7 @@ class ATCF_Geocoder {
 			// Extract street portion from matched address "STREET, CITY, STATE, Zip".
 			$normalized_street = '';
 			if ( '' !== $matched_address ) {
-				$address_parts    = explode( ',', $matched_address, 2 );
+				$address_parts     = explode( ',', $matched_address, 2 );
 				$normalized_street = trim( $address_parts[0] );
 			}
 
@@ -319,6 +345,8 @@ class ATCF_Geocoder {
 	 * untouched (its geocode_status stays 'pending') so the next run retries it — it is
 	 * never incorrectly finalized as 'no_match' just because its turn didn't come up yet.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param object[] $locations Keyed by ID.
 	 * @param array[]  $results   Parsed Census results keyed by ID.
 	 * @return int Number of locations actually finalized (written a terminal result).
@@ -331,20 +359,20 @@ class ATCF_Geocoder {
 		foreach ( $locations as $id => $loc ) {
 			if ( ! isset( $results[ $id ] ) ) {
 				ATCF_Locations::set_geocode_result( $id, 'failed' );
-				$processed++;
+				++$processed;
 				continue;
 			}
 
 			$result = $results[ $id ];
 			$status = $result['status'];
 
-			if ( in_array( $status, array( 'matched', 'tie' ), true ) ) {
+			if ( 'matched' === $status ) {
 				ATCF_Locations::set_geocode_result( $id, $status, $result['lat'] ?? null, $result['lng'] ?? null );
 				if ( ! empty( $result['normalized_street'] ) ) {
 					ATCF_Locations::set_normalized_address( $id, $result['normalized_street'] );
 				}
 				$any_geocoded = true;
-				$processed++;
+				++$processed;
 				continue;
 			}
 
@@ -364,7 +392,7 @@ class ATCF_Geocoder {
 			} else {
 				ATCF_Locations::set_geocode_result( $id, 'no_match' );
 			}
-			$processed++;
+			++$processed;
 		}
 
 		// set_geocode_result() only flushes the per-term cache; it deliberately doesn't
@@ -384,6 +412,8 @@ class ATCF_Geocoder {
 	 * Try the Nominatim (OpenStreetMap) geocoder for one location.
 	 * Used as a final fallback when the Census API cannot match the address.
 	 * Nominatim has broader urban coverage than Census TIGER data.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param object $loc Location row.
 	 * @return array|null ['lat', 'lng', 'normalized_street'] on success, null on failure.
@@ -406,14 +436,14 @@ class ATCF_Geocoder {
 		// The static variable persists across calls within the same PHP process,
 		// so the limit is enforced regardless of which code path reaches this function.
 		static $last_request_time = 0;
-		$now = microtime( true );
+		$now                      = microtime( true );
 		if ( $now - $last_request_time < 1.0 ) {
 			usleep( (int) ( ( 1.0 - ( $now - $last_request_time ) ) * 1000000 ) );
 		}
 		$last_request_time = microtime( true );
 
 		$response = wp_remote_get( $url, array(
-			'timeout'    => self::HTTP_TIMEOUT,
+			'timeout'    => self::NOMINATIM_TIMEOUT,
 			'user-agent' => 'As-the-Crow-Flies-WordPress-Plugin/1.0',
 		) );
 
@@ -434,11 +464,17 @@ class ATCF_Geocoder {
 			return null;
 		}
 
-		return array( 'lat' => $lat, 'lng' => $lng, 'normalized_street' => '' );
+		return array(
+			'lat' => $lat,
+			'lng' => $lng,
+			'normalized_street' => '',
+		);
 	}
 
 	/**
 	 * Set all given location IDs to a specific geocode_status.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param int[]  $ids    Location IDs.
 	 * @param string $status Status value.
@@ -471,6 +507,8 @@ class ATCF_Geocoder {
 	 * first. Editing a location auto-re-queues it as 'pending', after which this
 	 * method will pick it up.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @return array{requeued: int, processed: int}
 	 */
 	public static function retry_and_run(): array {
@@ -487,7 +525,9 @@ class ATCF_Geocoder {
 
 		$processed = self::run_batch();
 
-		return array( 'requeued' => $requeued, 'processed' => $processed );
+		return array(
+			'requeued' => $requeued,
+			'processed' => $processed,
+		);
 	}
-
 }

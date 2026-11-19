@@ -1,5 +1,12 @@
 <?php
 /**
+ * As the Crow Flies
+ *
+ * @package AsCrowFlies
+ * @author  Eugene Weinstein
+ * @license GPL-2.0-or-later
+ *
+ * @wordpress-plugin
  * Plugin Name: As the Crow Flies
  * Plugin URI:  https://github.com/HyperTaxonomy/as-the-crow-flies
  * Description: Proximity-based filtering of taxonomy-tagged content. Attach physical locations to taxonomy terms and let visitors filter by distance.
@@ -12,15 +19,13 @@
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: as-the-crow-flies
  * Domain Path: /languages
- *
- * @package AsCrowFlies
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ATCF_VERSION',   '1.0.0' );
+define( 'ATCF_VERSION', '1.0.0' );
 define( 'ATCF_PLUGIN_FILE', __FILE__ );
 define( 'ATCF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ATCF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -30,13 +35,16 @@ add_action( 'init', static function () {
 	load_plugin_textdomain( 'as-the-crow-flies', false, dirname( plugin_basename( ATCF_PLUGIN_FILE ) ) . '/languages' );
 } );
 
+require_once ATCF_PLUGIN_DIR . 'includes/class-options.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-activator.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-locations.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-distance.php';
+require_once ATCF_PLUGIN_DIR . 'includes/visitor-location.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-geocoder.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-wp-query.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-rest-api.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-admin.php';
+require_once ATCF_PLUGIN_DIR . 'includes/class-location-ui.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-locations-page.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-settings-page.php';
 require_once ATCF_PLUGIN_DIR . 'includes/class-csv.php';
@@ -47,20 +55,8 @@ require_once ATCF_PLUGIN_DIR . 'includes/class-ht-integration.php';
 
 register_activation_hook( __FILE__, array( 'ATCF_Activator', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'ATCF_Activator', 'deactivate' ) );
-
-add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'atcf_plugin_action_links' );
-
-/**
- * Add a Settings link to the plugin's row on the Plugins screen.
- *
- * @since 1.0.0
- */
-function atcf_plugin_action_links( array $links ): array {
-	$settings_link = '<a href="' . esc_url( admin_url( 'admin.php?page=as-the-crow-flies' ) ) . '">'
-		. esc_html__( 'Settings', 'as-the-crow-flies' ) . '</a>';
-	array_unshift( $links, $settings_link );
-	return $links;
-}
+add_action( 'wp_initialize_site', array( 'ATCF_Activator', 'initialize_new_site' ), 20 );
+add_action( ATCF_Activator::IMPORT_US_HOOK, array( 'ATCF_Activator', 'import_us_centroids' ) );
 
 add_action( 'plugins_loaded', 'atcf_init' );
 
@@ -79,6 +75,7 @@ function atcf_init(): void {
 	add_action( 'atcf_location_changed', array( 'ATCF_Admin', 'flush_location_caches' ) );
 
 	if ( is_admin() ) {
+		add_action( 'admin_init', array( 'ATCF_Activator', 'maybe_upgrade' ) );
 		ATCF_Admin::register();
 		ATCF_Locations_Page::register();
 		ATCF_Settings_Page::register();

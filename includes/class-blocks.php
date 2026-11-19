@@ -21,14 +21,17 @@ class ATCF_Blocks {
 	 * @since 1.0.0
 	 */
 	public static function register(): void {
-		add_filter( 'block_categories_all',    array( __CLASS__, 'add_block_category' ), 10, 1 );
-		add_action( 'init',                    array( __CLASS__, 'register_blocks' ) );
+		add_filter( 'block_categories_all', array( __CLASS__, 'add_block_category' ), 10, 1 );
+		add_action( 'init', array( __CLASS__, 'register_blocks' ) );
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'enqueue_editor_data' ) );
 	}
 
 	/**
-	 * Inject enabled-country list into the editor so the Location Finder block
-	 * can render a dropdown instead of a free-text ISO code field.
+	 * Inject editor data for the blocks: the enabled countries (a dropdown instead of a
+	 * free-text ISO code field), the taxonomies enabled for locations (the taxonomy
+	 * dropdowns), and HyperTaxonomy's term groups.
+	 *
+	 * @since 1.0.0
 	 */
 	public static function enqueue_editor_data(): void {
 		wp_enqueue_style(
@@ -43,6 +46,7 @@ class ATCF_Blocks {
 			'wp-blocks',
 			'var atcfEditorData = ' . wp_json_encode( array(
 				'countries'  => self::get_enabled_countries(),
+				'taxonomies' => ATCF_Options::enabled_taxonomies(),
 				'htaxActive' => $htax_active,
 				'htaxGroups' => $htax_active ? self::get_htax_groups() : array(),
 			) ) . ';',
@@ -53,12 +57,18 @@ class ATCF_Blocks {
 	/**
 	 * Return all HyperTaxonomy term groups as { id, name } objects for the block editor.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @return array[]
 	 */
 	private static function get_htax_groups(): array {
 		$result = array();
 		foreach ( htax_get_all_term_groups() as $id => $term ) {
-			$result[] = array( 'id' => (int) $id, 'name' => $term->name, 'parent' => (int) $term->parent );
+			$result[] = array(
+				'id' => (int) $id,
+				'name' => $term->name,
+				'parent' => (int) $term->parent,
+			);
 		}
 		return $result;
 	}
@@ -66,42 +76,99 @@ class ATCF_Blocks {
 	/**
 	 * Return an array of enabled countries as { code, label } objects.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @return array[]
 	 */
 	private static function get_enabled_countries(): array {
 		static $names = array(
-			'AF' => 'Afghanistan',    'AL' => 'Albania',        'DZ' => 'Algeria',
-			'AR' => 'Argentina',      'AT' => 'Austria',        'AU' => 'Australia',
-			'BE' => 'Belgium',        'BR' => 'Brazil',         'BG' => 'Bulgaria',
-			'CA' => 'Canada',         'CL' => 'Chile',          'CN' => 'China',
-			'CO' => 'Colombia',       'HR' => 'Croatia',        'CZ' => 'Czechia',
-			'DK' => 'Denmark',        'EG' => 'Egypt',          'FI' => 'Finland',
-			'FR' => 'France',         'DE' => 'Germany',        'GR' => 'Greece',
-			'HK' => 'Hong Kong',      'HU' => 'Hungary',        'IN' => 'India',
-			'ID' => 'Indonesia',      'IE' => 'Ireland',        'IL' => 'Israel',
-			'IT' => 'Italy',          'JP' => 'Japan',          'KR' => 'South Korea',
-			'MY' => 'Malaysia',       'MX' => 'Mexico',         'NL' => 'Netherlands',
-			'NZ' => 'New Zealand',    'NO' => 'Norway',         'PK' => 'Pakistan',
-			'PH' => 'Philippines',    'PL' => 'Poland',         'PT' => 'Portugal',
-			'RO' => 'Romania',        'RU' => 'Russia',         'SA' => 'Saudi Arabia',
-			'RS' => 'Serbia',         'SG' => 'Singapore',      'SK' => 'Slovakia',
-			'ZA' => 'South Africa',   'ES' => 'Spain',          'SE' => 'Sweden',
-			'CH' => 'Switzerland',    'TW' => 'Taiwan',         'TH' => 'Thailand',
-			'TR' => 'Turkey',         'UA' => 'Ukraine',        'AE' => 'UAE',
-			'GB' => 'United Kingdom', 'US' => 'United States',
+			'AF' => 'Afghanistan',
+			'AL' => 'Albania',
+			'DZ' => 'Algeria',
+			'AR' => 'Argentina',
+			'AT' => 'Austria',
+			'AU' => 'Australia',
+			'BE' => 'Belgium',
+			'BR' => 'Brazil',
+			'BG' => 'Bulgaria',
+			'CA' => 'Canada',
+			'CL' => 'Chile',
+			'CN' => 'China',
+			'CO' => 'Colombia',
+			'HR' => 'Croatia',
+			'CZ' => 'Czechia',
+			'DK' => 'Denmark',
+			'EG' => 'Egypt',
+			'FI' => 'Finland',
+			'FR' => 'France',
+			'DE' => 'Germany',
+			'GR' => 'Greece',
+			'HK' => 'Hong Kong',
+			'HU' => 'Hungary',
+			'IN' => 'India',
+			'ID' => 'Indonesia',
+			'IE' => 'Ireland',
+			'IL' => 'Israel',
+			'IT' => 'Italy',
+			'JP' => 'Japan',
+			'KR' => 'South Korea',
+			'MY' => 'Malaysia',
+			'MX' => 'Mexico',
+			'NL' => 'Netherlands',
+			'NZ' => 'New Zealand',
+			'NO' => 'Norway',
+			'PK' => 'Pakistan',
+			'PH' => 'Philippines',
+			'PL' => 'Poland',
+			'PT' => 'Portugal',
+			'RO' => 'Romania',
+			'RU' => 'Russia',
+			'SA' => 'Saudi Arabia',
+			'RS' => 'Serbia',
+			'SG' => 'Singapore',
+			'SK' => 'Slovakia',
+			'ZA' => 'South Africa',
+			'ES' => 'Spain',
+			'SE' => 'Sweden',
+			'CH' => 'Switzerland',
+			'TW' => 'Taiwan',
+			'TH' => 'Thailand',
+			'TR' => 'Turkey',
+			'UA' => 'Ukraine',
+			'AE' => 'UAE',
+			'GB' => 'United Kingdom',
+			'US' => 'United States',
 		);
+
+		// Country names in the admin's language when PHP's intl extension is available;
+		// the English names above otherwise.
+		$locale = determine_locale();
+		$name   = static function ( string $code ) use ( $names, $locale ): string {
+			if ( class_exists( 'Locale' ) ) {
+				$display = (string) Locale::getDisplayRegion( 'und_' . $code, $locale );
+				if ( '' !== $display && $code !== $display ) {
+					return $display;
+				}
+			}
+			return $names[ $code ] ?? $code;
+		};
 
 		$list = array();
 
 		if ( get_option( 'atcf_us_centroids_enabled', 1 ) ) {
-			$list[] = array( 'code' => 'US', 'label' => 'United States (US)' );
+			$list[] = array(
+				'code'  => 'US',
+				'label' => $name( 'US' ) . ' (US)',
+			);
 		}
 
 		foreach ( (array) get_option( 'atcf_country_centroids', array() ) as $code => $data ) {
 			if ( ! empty( $data['enabled'] ) ) {
 				$code   = strtoupper( $code );
-				$name   = $names[ $code ] ?? $code;
-				$list[] = array( 'code' => $code, 'label' => $name . ' (' . $code . ')' );
+				$list[] = array(
+					'code'  => $code,
+					'label' => $name( $code ) . ' (' . $code . ')',
+				);
 			}
 		}
 
@@ -110,6 +177,8 @@ class ATCF_Blocks {
 
 	/**
 	 * Add "As the Crow Flies" category to the block inserter.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param array[] $categories Existing block categories.
 	 * @return array[]
@@ -128,6 +197,8 @@ class ATCF_Blocks {
 
 	/**
 	 * Register all three dynamic blocks.
+	 *
+	 * @since 1.0.0
 	 */
 	public static function register_blocks(): void {
 		self::register_block(
@@ -164,6 +235,8 @@ class ATCF_Blocks {
 	/**
 	 * Register a single block from its directory.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param string   $name     Block slug (without 'atcf/' prefix).
 	 * @param callable $callback PHP render callback.
 	 */
@@ -186,26 +259,28 @@ class ATCF_Blocks {
 	/**
 	 * Render atcf/location-finder — interactive postal code finder.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param array $attributes Block attributes.
 	 * @return string HTML.
 	 */
 	public static function render_location_finder( array $attributes ): string {
-		$taxonomy      = sanitize_key( $attributes['taxonomy'] ?? '' );
-		$term_ids      = ATCF_HT_Integration::merge_group_term_ids(
+		$taxonomy           = sanitize_key( $attributes['taxonomy'] ?? '' );
+		$term_ids           = ATCF_HT_Integration::merge_group_term_ids(
 			array_map( 'absint', $attributes['termIds'] ?? array() ),
 			array_map( 'absint', $attributes['groupIds'] ?? array() ),
 			$taxonomy
 		);
-		$country       = strtoupper( sanitize_text_field( $attributes['country'] ?? 'US' ) );
-		$unit          = in_array( $attributes['unit'] ?? get_option( 'atcf_distance_units', 'miles' ), array( 'miles', 'km' ), true ) ? (string) $attributes['unit'] : (string) get_option( 'atcf_distance_units', 'miles' );
-		$distances     = sanitize_text_field( $attributes['distances'] ?? '5,10,25,50' );
-		$limit         = max( 1, min( 100, (int) ( $attributes['limit'] ?? 20 ) ) );
-		$orderby       = in_array( $attributes['orderby'] ?? 'distance', array( 'distance', 'label', 'term_name' ), true ) ? $attributes['orderby'] : 'distance';
-		$show_geo      = ! empty( $attributes['showGeolocation'] );
-		$format              = in_array( $attributes['format'] ?? 'ul', array( 'ul', 'ol', 'div', 'table' ), true ) ? $attributes['format'] : 'ul';
-		$item_template       = sanitize_text_field( $attributes['itemTemplate'] ?? '' );
-		$extra_class         = implode( ' ', array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', trim( $attributes['className'] ?? '' ) ) ) ) );
-		$effective_provider  = ATCF_Distance::resolve_provider( sanitize_key( $attributes['directionsProvider'] ?? '' ) );
+		$country            = strtoupper( sanitize_text_field( $attributes['country'] ?? 'US' ) );
+		$unit               = ATCF_Distance::valid_unit( $attributes['unit'] ?? '' );
+		$distances          = sanitize_text_field( $attributes['distances'] ?? '5,10,25,50' );
+		$limit              = max( 1, min( 100, (int) ( $attributes['limit'] ?? 20 ) ) );
+		$orderby            = in_array( $attributes['orderby'] ?? '', array( 'distance', 'label', 'term_name' ), true ) ? $attributes['orderby'] : 'distance';
+		$show_geo           = ! empty( $attributes['showGeolocation'] );
+		$format             = in_array( $attributes['format'] ?? '', array( 'ul', 'ol', 'div', 'table' ), true ) ? $attributes['format'] : 'ul';
+		$item_template      = sanitize_text_field( $attributes['itemTemplate'] ?? '' );
+		$extra_class        = ATCF_Shortcodes::sanitize_classes( (string) ( $attributes['className'] ?? '' ) );
+		$effective_provider = ATCF_Distance::resolve_provider( sanitize_key( $attributes['directionsProvider'] ?? '' ) );
 
 		wp_enqueue_style( 'atcf-frontend' );
 		wp_enqueue_script( 'atcf-frontend' );
@@ -218,27 +293,27 @@ class ATCF_Blocks {
 		ob_start();
 		?>
 		<div class="atcf-location-finder wp-block-atcf-location-finder<?php echo $extra_class ? ' ' . esc_attr( $extra_class ) : ''; ?>"
-		     data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"
-		     data-term-ids="<?php echo esc_attr( wp_json_encode( $term_ids ) ); ?>"
-		     data-country="<?php echo esc_attr( $country ); ?>"
-		     data-unit="<?php echo esc_attr( $unit ); ?>"
-		     data-format="<?php echo esc_attr( $format ); ?>"
-		     data-item-template="<?php echo esc_attr( $item_template ); ?>"
-		     data-limit="<?php echo esc_attr( $limit ); ?>"
-		     data-orderby="<?php echo esc_attr( $orderby ); ?>"
-		     data-directions-provider="<?php echo esc_attr( $effective_provider ); ?>">
+			data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"
+			data-term-ids="<?php echo esc_attr( wp_json_encode( $term_ids ) ); ?>"
+			data-country="<?php echo esc_attr( $country ); ?>"
+			data-unit="<?php echo esc_attr( $unit ); ?>"
+			data-format="<?php echo esc_attr( $format ); ?>"
+			data-item-template="<?php echo esc_attr( $item_template ); ?>"
+			data-limit="<?php echo esc_attr( $limit ); ?>"
+			data-orderby="<?php echo esc_attr( $orderby ); ?>"
+			data-directions-provider="<?php echo esc_attr( $effective_provider ); ?>">
 
 			<div class="atcf-finder-controls">
 				<div class="atcf-postal-wrap">
 					<input type="text"
-					       class="atcf-postal-input"
-					       placeholder="<?php esc_attr_e( 'Postal code', 'as-the-crow-flies' ); ?>"
-					       aria-label="<?php esc_attr_e( 'Enter postal code', 'as-the-crow-flies' ); ?>" />
+							class="atcf-postal-input"
+							placeholder="<?php esc_attr_e( 'Postal code', 'as-the-crow-flies' ); ?>"
+							aria-label="<?php esc_attr_e( 'Enter postal code', 'as-the-crow-flies' ); ?>" />
 					<?php if ( $show_geo ) : ?>
 						<button type="button"
-						        class="atcf-geo-btn"
-						        title="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>"
-						        aria-label="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>">
+								class="atcf-geo-btn"
+								title="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>"
+								aria-label="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>">
 							<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 								<polygon points="3 11 22 2 13 21 11 13 3 11"/>
 							</svg>
@@ -271,24 +346,26 @@ class ATCF_Blocks {
 	/**
 	 * Render atcf/term-locations — static location list for a specific term.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param array $attributes Block attributes.
 	 * @return string HTML.
 	 */
 	public static function render_term_locations( array $attributes ): string {
-		$term_ids         = array_values( array_filter( array_map( 'absint', (array) ( $attributes['termIds'] ?? array() ) ) ) );
-		$taxonomy         = sanitize_key( $attributes['taxonomy'] ?? '' );
-		$country          = strtoupper( sanitize_text_field( $attributes['country'] ?? '' ) );
-		$sort_postal      = sanitize_text_field( $attributes['sortPostalCode'] ?? '' );
-		$show_address     = (bool) ( $attributes['showAddressLine'] ?? true );
-		$show_locality    = (bool) ( $attributes['showLocality']    ?? true );
-		$show_region      = (bool) ( $attributes['showRegion']      ?? true );
-		$show_postal_code = (bool) ( $attributes['showPostalCode']  ?? true );
-		$show_country     = (bool) ( $attributes['showCountry']     ?? false );
-		$unit             = in_array( $attributes['unit'] ?? get_option( 'atcf_distance_units', 'miles' ), array( 'miles', 'km' ), true ) ? (string) $attributes['unit'] : (string) get_option( 'atcf_distance_units', 'miles' );
-		$format              = in_array( $attributes['format'] ?? 'ul', array( 'ul', 'ol', 'table', 'div' ), true ) ? $attributes['format'] : 'ul';
-		$item_template       = sanitize_text_field( $attributes['itemTemplate'] ?? '' );
-		$extra_class         = implode( ' ', array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', trim( $attributes['className'] ?? '' ) ) ) ) );
-		$effective_provider  = ATCF_Distance::resolve_provider( sanitize_key( $attributes['directionsProvider'] ?? '' ) );
+		$term_ids           = array_values( array_filter( array_map( 'absint', (array) ( $attributes['termIds'] ?? array() ) ) ) );
+		$taxonomy           = sanitize_key( $attributes['taxonomy'] ?? '' );
+		$country            = strtoupper( sanitize_text_field( $attributes['country'] ?? '' ) );
+		$sort_postal        = sanitize_text_field( $attributes['sortPostalCode'] ?? '' );
+		$show_address       = (bool) ( $attributes['showAddressLine'] ?? true );
+		$show_locality      = (bool) ( $attributes['showLocality'] ?? true );
+		$show_region        = (bool) ( $attributes['showRegion'] ?? true );
+		$show_postal_code   = (bool) ( $attributes['showPostalCode'] ?? true );
+		$show_country       = (bool) ( $attributes['showCountry'] ?? false );
+		$unit               = ATCF_Distance::valid_unit( $attributes['unit'] ?? '' );
+		$format             = in_array( $attributes['format'] ?? '', array( 'ul', 'ol', 'table', 'div' ), true ) ? $attributes['format'] : 'ul';
+		$item_template      = sanitize_text_field( $attributes['itemTemplate'] ?? '' );
+		$extra_class        = ATCF_Shortcodes::sanitize_classes( (string) ( $attributes['className'] ?? '' ) );
+		$effective_provider = ATCF_Distance::resolve_provider( sanitize_key( $attributes['directionsProvider'] ?? '' ) );
 
 		if ( ! $taxonomy ) {
 			if ( is_admin() ) {
@@ -301,7 +378,7 @@ class ATCF_Blocks {
 		// (documented behavior), not "nothing" — resolve to every term in this
 		// taxonomy that currently has at least one location.
 		if ( empty( $term_ids ) ) {
-			$term_ids = atcf_get_term_ids_with_locations( $taxonomy );
+			$term_ids = ATCF_Locations::cached_term_ids_with_locations( $taxonomy );
 			if ( empty( $term_ids ) ) {
 				return '';
 			}
@@ -309,18 +386,21 @@ class ATCF_Blocks {
 
 		$limit = max( 0, (int) ( $attributes['limit'] ?? 5 ) );
 
-		$args = array( 'orderby' => 'label' );
+		$args = array();
 		if ( $country ) {
 			$args['country'] = $country;
 		}
 
 		$locations = array();
 		foreach ( $term_ids as $term_id ) {
-			$locations = array_merge( $locations, ATCF_Locations::get_for_term( $term_id, $taxonomy, $args ) );
+			// Leave out terms the visitor may not see, as the REST route does.
+			$term = get_term( $term_id );
+			if ( ! ( $term instanceof WP_Term ) || ! ATCF_Locations::is_term_public( $term_id, $term->taxonomy ) ) {
+				continue;
+			}
+			$locations = array_merge( $locations, ATCF_Locations::get_for_term( $term_id, $term->taxonomy, $args ) );
 		}
-		if ( count( $term_ids ) > 1 ) {
-			usort( $locations, fn( $a, $b ) => strcmp( $a->label ?? '', $b->label ?? '' ) );
-		}
+		usort( $locations, fn( $a, $b ) => strcmp( $a->label ?? '', $b->label ?? '' ) );
 		if ( $limit > 0 ) {
 			$locations = array_slice( $locations, 0, $limit );
 		}
@@ -398,7 +478,7 @@ class ATCF_Blocks {
 				}
 				$city_state = array_filter( array(
 					$show_locality ? ( $loc->locality ?? '' ) : '',
-					$show_region   ? ( $loc->region   ?? '' ) : '',
+					$show_region ? ( $loc->region ?? '' ) : '',
 				) );
 				$city_line  = implode( ', ', $city_state );
 				if ( $show_postal_code && ! empty( $loc->postal_code ) ) {
@@ -441,7 +521,7 @@ class ATCF_Blocks {
 
 				$city_state = array_filter( array(
 					$show_locality ? ( $loc->locality ?? '' ) : '',
-					$show_region   ? ( $loc->region   ?? '' ) : '',
+					$show_region ? ( $loc->region ?? '' ) : '',
 				) );
 				$city_line  = implode( ', ', $city_state );
 				if ( $show_postal_code && ! empty( $loc->postal_code ) ) {
@@ -485,22 +565,24 @@ class ATCF_Blocks {
 	 *
 	 * Resolved client-side via JS + REST API; PHP outputs a placeholder shell.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param array $attributes Block attributes.
 	 * @return string HTML.
 	 */
 	public static function render_nearest_location( array $attributes ): string {
-		$taxonomy      = sanitize_key( $attributes['taxonomy'] ?? '' );
-		$term_ids      = ATCF_HT_Integration::merge_group_term_ids(
+		$taxonomy           = sanitize_key( $attributes['taxonomy'] ?? '' );
+		$term_ids           = ATCF_HT_Integration::merge_group_term_ids(
 			array_map( 'absint', $attributes['termIds'] ?? array() ),
 			array_map( 'absint', $attributes['groupIds'] ?? array() ),
 			$taxonomy
 		);
-		$country       = strtoupper( sanitize_text_field( $attributes['country'] ?? 'US' ) );
-		$unit          = in_array( $attributes['unit'] ?? get_option( 'atcf_distance_units', 'miles' ), array( 'miles', 'km' ), true ) ? (string) $attributes['unit'] : (string) get_option( 'atcf_distance_units', 'miles' );
-		$prompt        = sanitize_text_field( $attributes['promptText'] ?? __( 'Finding your nearest location…', 'as-the-crow-flies' ) );
+		$country            = strtoupper( sanitize_text_field( $attributes['country'] ?? 'US' ) );
+		$unit               = ATCF_Distance::valid_unit( $attributes['unit'] ?? '' );
+		$prompt             = sanitize_text_field( $attributes['promptText'] ?? __( 'Finding your nearest location…', 'as-the-crow-flies' ) );
 		$show_dist          = ! empty( $attributes['showDistance'] );
 		$item_template      = sanitize_text_field( $attributes['itemTemplate'] ?? '' );
-		$extra_class        = implode( ' ', array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', trim( $attributes['className'] ?? '' ) ) ) ) );
+		$extra_class        = ATCF_Shortcodes::sanitize_classes( (string) ( $attributes['className'] ?? '' ) );
 		$effective_provider = ATCF_Distance::resolve_provider( sanitize_key( $attributes['directionsProvider'] ?? '' ) );
 
 		wp_enqueue_style( 'atcf-frontend' );

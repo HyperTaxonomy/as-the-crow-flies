@@ -5,8 +5,17 @@ nav_order: 4
 ---
 
 # Data Storage
+{: .no_toc }
 
 As the Crow Flies keeps locations in two custom tables, and its settings and caches in options and transients. It uses no term, post or user meta. For what uninstalling removes, see [Locations & Settings](../user-guide/locations-settings.html#uninstalling).
+
+## Table of contents
+{: .no_toc .text-delta }
+
+1. TOC
+{:toc}
+
+---
 
 ## Tables
 
@@ -29,7 +38,7 @@ One row per location. A term can have any number of locations. The [PHP API](../
 | `region` | `VARCHAR(50)` | State, province or region. |
 | `postal_code` | `VARCHAR(10)` | Postal code. |
 | `lat`, `lng` | `DECIMAL(10,7)` | Coordinates, or `NULL` when not known yet. |
-| `geocode_status` | `VARCHAR(20)` | Where the coordinates came from: `NULL` when the user entered them, `pending` while waiting for geocoding, `matched` or `tie` from the Census geocoder, `matched_nominatim` from OpenStreetMap, or `no_match` and `failed` when geocoding didn't succeed. |
+| `geocode_status` | `VARCHAR(20)` | Where the coordinates came from: `NULL` when the user entered them, `pending` while waiting for geocoding, `matched` from the Census geocoder, `matched_nominatim` from OpenStreetMap, or `no_match` and `failed` when geocoding didn't succeed. |
 
 Indexes: primary key on `id`; `term_taxonomy (term_id, taxonomy)`; `country_postal (country, postal_code)`.
 
@@ -47,7 +56,7 @@ Primary key: `(country, postal_code)`. US rows come from the bundled `data/posta
 
 ## Options
 
-Settings, saved by Settings → As the Crow Flies and described in [Locations & Settings](../user-guide/locations-settings.html#settings):
+Settings, saved by Settings&nbsp;→ As the Crow Flies and described in [Locations & Settings](../user-guide/locations-settings.html#settings):
 
 | Option | Type | Default |
 |---|---|---|
@@ -59,7 +68,7 @@ Settings, saved by Settings → As the Crow Flies and described in [Locations & 
 | `atcf_location_match_radius` | number | `82` |
 | `atcf_find_terms_radius` | number | `50` |
 | `atcf_directions_provider` | string | `google` |
-| `atcf_ip_geo_enabled` | boolean | `true` |
+| `atcf_ip_geo_enabled` | boolean | `false` (off until an administrator enables it, since it sends visitor IP addresses to a third-party service) |
 | `atcf_ip_geo_provider` | string | `freeipapi` |
 | `atcf_ip_geo_ttl` | integer | `86400` |
 | `atcf_fallback_location` | array | none |
@@ -70,7 +79,7 @@ Kept by the plugin:
 
 | Option | Value |
 |---|---|
-| `atcf_db_version` | Plugin version that last created or updated the tables. |
+| `atcf_db_version` | Plugin version that last created or updated the tables; recorded only once both tables exist, so `ATCF_Activator::maybe_upgrade()` retries a failed creation. |
 | `atcf_us_centroids_imported` | When the US centroids were last imported. |
 | `atcf_us_centroids_enabled` | Whether US postal codes are used. |
 | `atcf_country_centroids` | For each other country: its row count, import time and whether it's enabled. |
@@ -80,12 +89,13 @@ Kept by the plugin:
 
 | Key | Holds | Expires |
 |---|---|---|
-| `atcf_locs_{term_id}` | A term's location rows. | Never (a year with a persistent object cache); cleared when its locations change. |
-| `atcf_countries_{md5(taxonomy)}` | Countries that have locations in a taxonomy, for the admin country filter. | Never; cleared when locations change. |
-| `atcf_ip_{md5(provider + ip)}` | An IP geolocation result. | After `atcf_ip_geo_ttl` seconds, or 5 minutes when the lookup failed. |
+| `atcf_locs_{term_id}` | A term's location rows. | A week; cleared when its locations change. |
+| `atcf_countries_{md5(taxonomy)}` | Countries that have locations in a taxonomy, for the admin country filter. | A week; cleared when locations change. |
+| `atcf_ip_{wp_hash(provider + ip)}` | An IP geolocation result. The key is a keyed hash, so the IP address can't be read back from it. | After `atcf_ip_geo_ttl` seconds, or 5 minutes when the lookup failed. |
 
 ## Cron event
 
 | Event | Schedule | Runs |
 |---|---|---|
 | `atcf_geocode_pending` | Hourly | Sends locations with `pending` status to the Census geocoder in batches, then to OpenStreetMap Nominatim for any it can't match. |
+| `atcf_import_us_centroids` | Once | Scheduled on network activation (and for sites created while the plugin is network-active): imports the bundled US postal centroids into that site's table. |

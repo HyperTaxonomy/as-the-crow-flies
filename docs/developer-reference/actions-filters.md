@@ -28,5 +28,5 @@ HyperTaxonomy hooks `atcf_term_location_changed` directly (to rebuild TermConnec
 | `atcf_ip_headers` | `string[] $headers` | `$_SERVER` keys IP geolocation reads the visitor's IP from (default `['REMOTE_ADDR']`). |
 | `atcf_cdn_location` | `array\|null $location` | Visitor location from CDN request headers (`{ lat, lng, country, postal_code }` or null). Cloudflare's headers are read by default; map another CDN's headers here. |
 | `atcf_taxonomy_enabled` | `bool $enabled`, `string $taxonomy` | Whether As the Crow Flies' location features are enabled for a taxonomy. |
-| `atcf_term_ids_within_radius` | `int[] $term_ids`, `string $postal_code`, `float $radius`, `string $unit`, `string $taxonomy`, `string $country` | Term IDs returned by `atcf_get_term_ids_within_radius()`. |
+| `atcf_term_ids_within_radius` | `int[] $term_ids`, `string $postal_code`, `float $radius`, `string $unit`, `string $taxonomy`, `string $country` | Term IDs returned by `ATCF_Distance::get_term_ids_within_radius()`. |
 | `atcf_term_locations_for_rest` | `array $locations`, `int $term_id` | A term's location rows before they are formatted for REST output (`ATCF_REST_API::format_term_locations()`, which also builds HyperTaxonomy's `htax_locations` field). Add, remove or change rows here. |

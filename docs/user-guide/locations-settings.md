@@ -19,13 +19,13 @@ How to add locations to terms, import them in bulk, and configure the plugin. To
 
 ## Adding locations
 
-Start by enabling a taxonomy at **Settings → As the Crow Flies → General**, under **Enabled Taxonomies**. Its term edit screens then show a **Locations** panel, its term lists can show a **Locations** column, and it appears in the block settings. The column is hidden by default, so turn it on from **Screen Options**.
+Start by enabling a taxonomy at **Settings&nbsp;→ As the Crow Flies&nbsp;→ General**, under **Enabled Taxonomies**. Its term edit screens then show a **Locations** panel, its term lists can show a **Locations** column, and it appears in the block settings. The column is hidden by default, so turn it on from **Screen Options**.
 
 ![The Tags list with the Locations column circled, showing how many locations each tag has](../assets/images/screenshots/tags-list-locations.png)
 
 ### For one term
 
-Edit the term and click **Add locations →** to open its Locations page. Each location has these fields:
+Edit the term and click **Add locations&nbsp;→** to open its Locations page. Each location has these fields:
 
 | Field | Notes |
 |-------|-------|
@@ -37,11 +37,11 @@ Edit the term and click **Add locations →** to open its Locations page. Each l
 
 ![A tag's Locations page: the Add Location form, the tag's two locations, and the CSV import](../assets/images/screenshots/term-locations.png)
 
-A term can have any number of locations. Distance results use whichever one is nearest.
+A term can have any number of locations. Distance results use whichever one is nearest. If you try to leave the page while adding or editing a location with unsaved changes, the browser asks you to confirm first.
 
 ### For all terms
 
-**Terms → Term Locations** lists the locations of every term in one table, across all taxonomies with locations enabled. It's the place to review locations site-wide: to find the ones still waiting for coordinates, check geocoding results, or import and export locations for many terms at once.
+**Terms&nbsp;→ Term Locations** lists the locations of every term in one table, across all taxonomies with locations enabled. It's the place to review locations site-wide: to find the ones still waiting for coordinates, check geocoding results, or import and export locations for many terms at once.
 
 ![Terms → Term Locations: the Bulk Import CSV form on the left, and on the right the filters and a table of eleven tag locations, each with its term, label, address, city, state, zip, a coordinates check mark, its geocoding status and Edit, Geocode, Clear and Delete links](../assets/images/screenshots/term-locations-all.png)
 
@@ -65,7 +65,7 @@ Above the table, the filters narrow the list:
 
 **Filter** applies them, and **Reset** clears them. **Bulk actions** (**Geocode**, **Clear coords** and **Delete**) apply to the rows you check.
 
-Below the table, **Geocode all** geocodes every location waiting in the queue right away, instead of at the next hourly run. **Clear all coords**, **Delete all locations** and **Export CSV** act on every location in the selected taxonomy, or in all taxonomies when none is selected, whatever the other filters. **Delete all locations** can't be undone, so export first if you may need the locations again.
+Below the table, **Geocode all** geocodes the locations waiting in the queue right away, up to 1,000 at a time, instead of at the next hourly run. **Clear all coords**, **Delete all locations** and **Export CSV** act on every location in the selected taxonomy, or in all taxonomies when none is selected, whatever the other filters. **Delete all locations** can't be undone, so export first if you may need the locations again.
 
 The **Bulk Import CSV** form on the left imports locations for many terms from one file, which names each row's taxonomy and term (see [CSV import and export](#csv-import-and-export)).
 
@@ -73,7 +73,7 @@ The **Bulk Import CSV** form on the left imports locations for many terms from o
 
 ## Geocoding
 
-US addresses without coordinates are queued, and converted automatically on an hourly run. The US Census Geocoder is tried first, then OpenStreetMap Nominatim for addresses it can't match. You can also run this straight away with **Geocode** or **Geocode all**.
+US addresses without coordinates are queued, and converted automatically on an hourly run, up to 1,000 per run. The US Census Geocoder is tried first, then OpenStreetMap Nominatim for addresses it can't match. You can also run this straight away with **Geocode** or **Geocode all**.
 
 Each location's **Status** shows the result:
 
@@ -81,8 +81,7 @@ Each location's **Status** shows the result:
 |--------|---------|
 | **Pending** | Queued for the next hourly run. |
 | **Census** | Coordinates came from the US Census Geocoder. |
-| **Census (tie)** | The Census Geocoder found more than one equally good match, and one was used. Worth checking. |
-| **OpenStreetMap** | Coordinates came from Nominatim. |
+| **OpenStreetMap** | Coordinates came from Nominatim, used when the Census Geocoder finds no match or several equally good ones. |
 | **No match** / **Failed** | Neither service could resolve the address. Edit the address or enter coordinates by hand. |
 | **User-provided** | You entered the coordinates, so geocoding won't overwrite them. |
 
@@ -94,12 +93,12 @@ Clearing a location's coordinates queues it for geocoding again.
 
 ## CSV import and export
 
-Import and export are available on each term's Locations page and on **Terms → Term Locations**. Each has a **Download CSV template** link.
+Import and export are available on each term's Locations page and on **Terms&nbsp;→ Term Locations**. Each has a **Download CSV template** link.
 
 | Where | Columns |
 |-------|---------|
 | One term's Locations page | `label`, `address_line`, `address_line2`, `locality`, `region`, `postal_code`, `country`, `lat`, `lng` |
-| **Terms → Term Locations** | `taxonomy`, `term_slug`, `country`, `label`, `address_line`, `address_line2`, `locality`, `region`, `postal_code`, `lat`, `lng` |
+| **Terms&nbsp;→ Term Locations** | `taxonomy`, `term_slug`, `country`, `label`, `address_line`, `address_line2`, `locality`, `region`, `postal_code`, `lat`, `lng` |
 
 A header row is recognized automatically, and its columns can be in any order. Without one, columns must be in the order above.
 
@@ -119,7 +118,7 @@ A header row is recognized automatically, and its columns can be in any order. W
 
 ## Settings
 
-Go to **Settings → As the Crow Flies**.
+Go to **Settings&nbsp;→ As the Crow Flies**. Users who can manage categories (Editors and Administrators by default) can change the General and Postal Codes tabs; the Advanced tab is for Administrators only. If you try to leave the General or Advanced tab with unsaved changes, the browser asks you to confirm first.
 
 ### General
 
@@ -137,7 +136,9 @@ Go to **Settings → As the Crow Flies**.
 | **Match locations by** | **Address (incl. postal code)**, **Coordinates**, **Address OR Coordinates**, or **Address AND Coordinates**. | **Address OR Coordinates** |
 | **Require labels to match** | Separate options for comparing addresses and comparing coordinates. | Off |
 | **Location match radius** | Coordinates this close together count as the same location, in feet or meters depending on **Default units**. | `82` |
-| **Find-terms search radius** | The furthest `atcf_find_terms_by_location()` looks for matching terms. | `50` |
+| **Find-terms search radius** | The furthest `ATCF_Locations::find_terms_by_location()` looks for matching terms. | `50` |
+
+Different suites, apartments or floors of one building (**Address line 2**) are always different places: two addresses match only when their line 2 matches too, and two locations whose line 2 names different suites never match by coordinates, even at the same point. A location without line 2 can still match another by coordinates.
 
 ### Postal Codes
 
@@ -146,7 +147,7 @@ Distances from a postal code are measured from the center of that postal code's 
 ![The Postal Codes tab: US ZIP code data and the form for adding another country from GeoNames](../assets/images/screenshots/settings-postal-codes.png)
 
 - **US Zip Code Data** comes bundled, with about 33,000 Zip codes. You can disable it, download the current data from the Census Bureau, upload a file, or restore the bundled copy.
-- **Other Countries** takes a free per-country postal code file from GeoNames. Enter the country code and upload the TSV file. Each country can then be enabled, disabled or deleted.
+- **Other Countries** takes a free per-country postal code file from GeoNames. Enter the country code and upload the downloaded .zip file, or the .txt file inside it. Each country can then be enabled, disabled or deleted.
 
 Locations with their own coordinates work in any country, with or without this data.
 
@@ -155,7 +156,7 @@ Locations with their own coordinates work in any country, with or without this d
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Directions provider** | See [Directions](shortcodes-blocks.html#directions). | Google Maps |
-| **Enable IP geolocation** | Estimate the visitor's location from their IP address when the browser can't provide it. The IP address is sent to the provider you choose. | On |
+| **Enable IP geolocation** | Estimate the visitor's location from their IP address when the browser can't provide it. The IP address is sent to the provider you choose, so this is off until you turn it on. | Off |
 | **Provider** | FreeIPAPI, ipapi.co or ipwho.is. None needs an API key. | FreeIPAPI |
 | **Cache TTL** | How long to keep each IP lookup, in seconds. | `86400` |
 | **Fallback location** | Latitude and longitude for "near me" features to use when the visitor's location can't be determined. Results based on it carry a note. | Empty |
@@ -168,6 +169,6 @@ Locations with their own coordinates work in any country, with or without this d
 
 ## Uninstalling
 
-Deactivating the plugin never deletes anything. Deleting it from the **Plugins** screen always removes most settings, scheduled tasks and cached data.
+Deactivating the plugin never deletes anything. Deleting it from the **Plugins** screen always removes most settings, scheduled tasks, cached data and the Screen Options column choices for its location screens.
 
-Locations, postal code data, enabled taxonomies and the list of uploaded countries stay, so a reinstall works as before, unless **Delete data on uninstall** is on.
+Locations, postal code data (with which countries' data is turned on), and enabled taxonomies stay, so a reinstall works as before, unless **Delete data on uninstall** is on.

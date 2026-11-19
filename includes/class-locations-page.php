@@ -20,13 +20,13 @@ class ATCF_Locations_Page {
 	 * @since 1.0.0
 	 */
 	public static function register(): void {
-		add_action( 'admin_menu',                       array( __CLASS__, 'register_page' ) );
-		add_action( 'load-admin_page_atcf-locations',   array( __CLASS__, 'set_menu_state' ) );
-		add_action( 'admin_post_atcf_save_location',    array( __CLASS__, 'handle_save' ) );
-		add_action( 'admin_post_atcf_delete_location',  array( __CLASS__, 'handle_delete' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'register_page' ) );
+		add_action( 'load-admin_page_atcf-locations', array( __CLASS__, 'set_menu_state' ) );
+		add_action( 'admin_post_atcf_save_location', array( __CLASS__, 'handle_save' ) );
+		add_action( 'admin_post_atcf_delete_location', array( __CLASS__, 'handle_delete' ) );
 		add_action( 'admin_post_atcf_download_term_template', array( __CLASS__, 'handle_template_download' ) );
-		add_action( 'admin_post_atcf_export_term_csv',   array( __CLASS__, 'handle_export' ) );
-		add_action( 'admin_post_atcf_bulk_locations',    array( __CLASS__, 'handle_bulk' ) );
+		add_action( 'admin_post_atcf_export_term_csv', array( __CLASS__, 'handle_export' ) );
+		add_action( 'admin_post_atcf_bulk_locations', array( __CLASS__, 'handle_bulk' ) );
 	}
 
 	/**
@@ -60,6 +60,8 @@ class ATCF_Locations_Page {
 	 * get_admin_page_parent() call short-circuits on the non-empty $parent_file before it
 	 * searches $submenu. We leave $submenu[''] untouched so get_admin_page_title() can
 	 * still find the page and set $title correctly (avoids strip_tags(null) deprecation).
+	 *
+	 * @since 1.0.0
 	 */
 	public static function set_menu_state(): void {
 		global $title;
@@ -98,6 +100,9 @@ class ATCF_Locations_Page {
 		if ( ! $term || is_wp_error( $term ) ) {
 			wp_die( esc_html__( 'Term not found.', 'as-the-crow-flies' ) );
 		}
+		if ( ! ATCF_Admin::can_edit_term( $term_id ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
+		}
 
 		$taxonomy     = $term->taxonomy;
 		$taxonomy_obj = get_taxonomy( $taxonomy );
@@ -130,29 +135,14 @@ class ATCF_Locations_Page {
 			'page'            => $page,
 		);
 
-		$result   = ATCF_Locations::get_all( $query_args );
-		$rows     = $result['rows'];
-		$total    = $result['total'];
-		$pages    = (int) ceil( $total / $per_page );
+		$result = ATCF_Locations::get_all( $query_args );
+		$rows   = $result['rows'];
+		$total  = $result['total'];
+		$pages  = (int) ceil( $total / $per_page );
 
 		// Distinct countries and geocode statuses across ALL locations for this term.
-		global $wpdb;
-		$term_countries      = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT DISTINCT country FROM {$wpdb->prefix}atcf_locations
-				 WHERE term_id = %d AND taxonomy = %s ORDER BY country",
-				$term_id,
-				$taxonomy
-			)
-		);
-		$term_statuses = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT DISTINCT geocode_status FROM {$wpdb->prefix}atcf_locations
-				 WHERE term_id = %d AND taxonomy = %s ORDER BY geocode_status",
-				$term_id,
-				$taxonomy
-			)
-		);
+		$term_countries     = ATCF_Locations::distinct_values( 'country', $taxonomy, $term_id );
+		$term_statuses      = ATCF_Locations::distinct_values( 'geocode_status', $taxonomy, $term_id );
 		$multiple_countries = count( $term_countries ) > 1;
 		$us_only            = ! $multiple_countries && ( empty( $term_countries ) || $term_countries[0] === 'US' );
 
@@ -161,14 +151,6 @@ class ATCF_Locations_Page {
 		$h           = static function ( string $col ) use ( &$hidden_cols ): string {
 			return in_array( $col, $hidden_cols, true ) ? ' hidden' : '';
 		};
-
-		// Editing an existing location?
-		$editing_id = absint( $_GET['edit_id'] ?? 0 );
-		$editing    = $editing_id ? ATCF_Locations::get( $editing_id ) : null;
-		if ( $editing && (int) $editing->term_id !== $term_id ) {
-			$editing    = null;
-			$editing_id = 0;
-		}
 
 		// Success/error messages.
 		$message = sanitize_key( $_GET['atcf_msg'] ?? '' );
@@ -203,65 +185,59 @@ class ATCF_Locations_Page {
 
 			<div id="col-container" class="wp-clearfix">
 
-				<!-- Left column: Add / Edit Location form -->
+				<!-- Left column: Add Location form -->
 				<div id="col-left">
 					<div class="col-wrap">
 						<div class="form-wrap">
-							<h2><?php echo $editing_id ? esc_html__( 'Edit Location', 'as-the-crow-flies' ) : esc_html__( 'Add Location', 'as-the-crow-flies' ); ?></h2>
-							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<h2><?php esc_html_e( 'Add Location', 'as-the-crow-flies' ); ?></h2>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-atcf-unsaved-guard>
 								<?php wp_nonce_field( 'atcf_save_location_' . $term_id, 'atcf_nonce' ); ?>
 								<input type="hidden" name="action" value="atcf_save_location" />
 								<input type="hidden" name="term_id" value="<?php echo esc_attr( $term_id ); ?>" />
 								<input type="hidden" name="taxonomy" value="<?php echo esc_attr( $taxonomy ); ?>" />
-								<?php if ( $editing_id ) : ?>
-									<input type="hidden" name="location_id" value="<?php echo esc_attr( $editing_id ); ?>" />
-								<?php endif; ?>
 
 								<div class="form-field">
-									<input type="text" id="atcf_label" name="label" value="<?php echo esc_attr( $editing->label ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Label (optional)', 'as-the-crow-flies' ); ?>" />
+									<input type="text" id="atcf_label" name="label" value="" placeholder="<?php esc_attr_e( 'Label (optional)', 'as-the-crow-flies' ); ?>" />
 								</div>
 								<div class="form-field">
-									<input type="text" id="atcf_address_line" name="address_line" value="<?php echo esc_attr( $editing->address_line ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Address line 1', 'as-the-crow-flies' ); ?>" />
+									<input type="text" id="atcf_address_line" name="address_line" value="" placeholder="<?php esc_attr_e( 'Address line 1', 'as-the-crow-flies' ); ?>" />
 								</div>
 								<div class="form-field">
-									<input type="text" id="atcf_address_line2" name="address_line2" value="<?php echo esc_attr( $editing->address_line2 ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Address line 2 (optional) — suite, apt, floor, etc.', 'as-the-crow-flies' ); ?>" />
+									<input type="text" id="atcf_address_line2" name="address_line2" value="" placeholder="<?php esc_attr_e( 'Address line 2 (optional) — suite, apt, floor, etc.', 'as-the-crow-flies' ); ?>" />
 								</div>
 								<div class="form-field">
 									<div style="display:flex;gap:6px;width:95%;">
-										<input type="text" id="atcf_locality" name="locality" value="<?php echo esc_attr( $editing->locality ?? '' ); ?>" placeholder="<?php echo esc_attr( $us_only ? __( 'City', 'as-the-crow-flies' ) : __( 'City / Locality', 'as-the-crow-flies' ) ); ?>" style="flex:3;" />
-										<input type="text" id="atcf_region" name="region" value="<?php echo esc_attr( $editing->region ?? '' ); ?>" placeholder="<?php echo esc_attr( $us_only ? __( 'State', 'as-the-crow-flies' ) : __( 'Region', 'as-the-crow-flies' ) ); ?>" style="flex:1;min-width:0;" <?php echo $us_only ? 'list="atcf_us_states"' : ''; ?> />
+										<input type="text" id="atcf_locality" name="locality" value="" placeholder="<?php echo esc_attr( $us_only ? __( 'City', 'as-the-crow-flies' ) : __( 'City / Locality', 'as-the-crow-flies' ) ); ?>" style="flex:3;" />
+										<input type="text" id="atcf_region" name="region" value="" placeholder="<?php echo esc_attr( $us_only ? __( 'State', 'as-the-crow-flies' ) : __( 'Region', 'as-the-crow-flies' ) ); ?>" style="flex:1;min-width:0;" <?php echo $us_only ? 'list="atcf_us_states"' : ''; ?> />
 										<?php if ( $us_only ) : ?>
 										<datalist id="atcf_us_states">
-											<?php foreach ( self::us_states() as $abbr => $name ) : ?>
+											<?php foreach ( ATCF_Location_UI::us_states() as $abbr => $name ) : ?>
 												<option value="<?php echo esc_attr( $abbr ); ?>"><?php echo esc_html( $name ); ?></option>
 											<?php endforeach; ?>
 										</datalist>
 										<?php endif; ?>
-										<input type="text" id="atcf_postal_code" name="postal_code" value="<?php echo esc_attr( $editing->postal_code ?? '' ); ?>" placeholder="<?php echo esc_attr( $us_only ? __( 'Zip', 'as-the-crow-flies' ) : __( 'Postal', 'as-the-crow-flies' ) ); ?>" style="width:80px;flex-shrink:0;" />
+										<input type="text" id="atcf_postal_code" name="postal_code" value="" placeholder="<?php echo esc_attr( $us_only ? __( 'Zip', 'as-the-crow-flies' ) : __( 'Postal', 'as-the-crow-flies' ) ); ?>" style="width:80px;flex-shrink:0;" />
 										<?php if ( $multiple_countries ) : ?>
 											<select id="atcf_country" name="country" style="width:72px;flex-shrink:0;">
 												<?php foreach ( $term_countries as $code ) : ?>
-													<option value="<?php echo esc_attr( $code ); ?>" <?php selected( $editing->country ?? 'US', $code ); ?>><?php echo esc_html( $code ); ?></option>
+													<option value="<?php echo esc_attr( $code ); ?>" <?php selected( 'US', $code ); ?>><?php echo esc_html( $code ); ?></option>
 												<?php endforeach; ?>
 											</select>
 										<?php elseif ( ! $us_only ) : ?>
-											<input type="text" id="atcf_country" name="country" value="<?php echo esc_attr( $editing->country ?? 'US' ); ?>" maxlength="2" placeholder="<?php esc_attr_e( 'CC', 'as-the-crow-flies' ); ?>" title="<?php esc_attr_e( 'ISO country code (US, CA, GB, etc.)', 'as-the-crow-flies' ); ?>" style="width:46px;flex-shrink:0;" />
+											<input type="text" id="atcf_country" name="country" value="US" maxlength="2" placeholder="<?php esc_attr_e( 'CC', 'as-the-crow-flies' ); ?>" title="<?php esc_attr_e( 'ISO country code (US, CA, GB, etc.)', 'as-the-crow-flies' ); ?>" style="width:46px;flex-shrink:0;" />
 										<?php endif; ?>
 									</div>
 								</div>
 								<div class="form-field">
 									<div style="display:flex;gap:6px;align-items:center;width:95%;">
-										<input type="number" id="atcf_lat" name="lat" step="any" value="<?php echo esc_attr( $editing->lat ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Latitude', 'as-the-crow-flies' ); ?>" style="flex:1;min-width:0;" />
-										<input type="number" id="atcf_lng" name="lng" step="any" value="<?php echo esc_attr( $editing->lng ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Longitude', 'as-the-crow-flies' ); ?>" style="flex:1;min-width:0;" />
+										<input type="number" id="atcf_lat" name="lat" step="any" value="" placeholder="<?php esc_attr_e( 'Latitude', 'as-the-crow-flies' ); ?>" style="flex:1;min-width:0;" />
+										<input type="number" id="atcf_lng" name="lng" step="any" value="" placeholder="<?php esc_attr_e( 'Longitude', 'as-the-crow-flies' ); ?>" style="flex:1;min-width:0;" />
 									</div>
 									<p style="font-size:11px;color:#646970;margin:3px 0 0;"><?php esc_html_e( 'Optional. When blank, the address is automatically converted to coordinates. If that fails, the postal code centroid is used.', 'as-the-crow-flies' ); ?></p>
 								</div>
 
 								<p class="submit">
-									<input type="submit" class="button button-primary" value="<?php echo esc_attr( $editing_id ? __( 'Update Location', 'as-the-crow-flies' ) : __( 'Add Location', 'as-the-crow-flies' ) ); ?>" />
-									<?php if ( $editing_id ) : ?>
-										<a href="<?php echo esc_url( $base_url ); ?>" class="button"><?php esc_html_e( 'Cancel', 'as-the-crow-flies' ); ?></a>
-									<?php endif; ?>
+									<input type="submit" class="button button-primary" value="<?php esc_attr_e( 'Add Location', 'as-the-crow-flies' ); ?>" />
 								</p>
 							</form>
 
@@ -277,7 +253,7 @@ class ATCF_Locations_Page {
 							<h2><?php esc_html_e( 'Bulk Import CSV', 'as-the-crow-flies' ); ?></h2>
 							<form class="atcf-upload-form" data-term-id="<?php echo esc_attr( $term_id ); ?>" data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>">
 								<?php wp_nonce_field( 'atcf_upload_term_' . $term_id, 'atcf_nonce' ); ?>
-								<?php ATCF_Locations_Page::render_import_options( $template_url ); ?>
+								<?php ATCF_Location_UI::render_import_options( $template_url ); ?>
 								<p class="submit">
 									<button type="submit" class="button"><?php esc_html_e( 'Import', 'as-the-crow-flies' ); ?></button>
 								</p>
@@ -315,9 +291,10 @@ class ATCF_Locations_Page {
 								<?php if ( ! empty( $term_statuses ) ) : ?>
 									<select name="filter_geocode_status">
 										<option value=""><?php esc_html_e( 'Status', 'as-the-crow-flies' ); ?></option>
-										<?php foreach ( $term_statuses as $s ) :
+										<?php
+										foreach ( $term_statuses as $s ) :
 											$key   = null === $s ? 'user_provided' : $s;
-											$label = self::geocode_status_label( $s );
+											$label = ATCF_Location_UI::geocode_status_label( $s );
 											?>
 											<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $filter_geocode_status, $key ); ?>><?php echo esc_html( $label ); ?></option>
 										<?php endforeach; ?>
@@ -360,10 +337,10 @@ class ATCF_Locations_Page {
 										<option value="delete"><?php esc_html_e( 'Delete', 'as-the-crow-flies' ); ?></option>
 									</select>
 									<input type="submit" id="atcf-doaction" class="button action" value="<?php esc_attr_e( 'Apply', 'as-the-crow-flies' ); ?>"
-										   onclick="if(this.closest('.bulkactions').querySelector('select').value==='-1'){return false;}" />
+											onclick="if(this.closest('.bulkactions').querySelector('select').value==='-1'){return false;}" />
 								</div>
 								<?php if ( $pages > 1 ) : ?>
-								<?php ATCF_Locations_Page::render_pagination( $page, $pages, $total, 'atcf-pagination-form-top' ); ?>
+									<?php ATCF_Location_UI::render_pagination( $page, $pages, $total, 'atcf-pagination-form-top' ); ?>
 								<?php endif; ?>
 								<br class="clear" />
 							</div>
@@ -375,64 +352,71 @@ class ATCF_Locations_Page {
 								<td class="manage-column column-cb check-column">
 									<input id="cb-select-all-1" type="checkbox" />
 								</td>
-								<?php echo wp_kses( self::sortable_th( __( 'Label', 'as-the-crow-flies' ), 'label', $orderby, $order, $h('label') !== '' ), self::kses_th() ); ?>
+								<?php echo wp_kses( ATCF_Location_UI::sortable_th( __( 'Label', 'as-the-crow-flies' ), 'label', $orderby, $order, $h('label') !== '' ), ATCF_Location_UI::kses_th() ); ?>
 								<th class="column-address<?php echo esc_attr( $h( 'address' ) ); ?>"><?php esc_html_e( 'Address', 'as-the-crow-flies' ); ?></th>
-								<?php echo wp_kses( self::sortable_th( $us_only ? __( 'City', 'as-the-crow-flies' ) : __( 'Locality', 'as-the-crow-flies' ), 'locality', $orderby, $order, $h('locality') !== '' ), self::kses_th() ); ?>
-								<?php echo wp_kses( self::sortable_th( $us_only ? __( 'State', 'as-the-crow-flies' ) : __( 'Region', 'as-the-crow-flies' ), 'region', $orderby, $order, $h('region') !== '' ), self::kses_th() ); ?>
-								<?php echo wp_kses( self::sortable_th( $us_only ? __( 'Zip', 'as-the-crow-flies' ) : __( 'Postal', 'as-the-crow-flies' ), 'postal_code', $orderby, $order, $h('postal_code') !== '' ), self::kses_th() ); ?>
+								<?php echo wp_kses( ATCF_Location_UI::sortable_th( $us_only ? __( 'City', 'as-the-crow-flies' ) : __( 'Locality', 'as-the-crow-flies' ), 'locality', $orderby, $order, $h('locality') !== '' ), ATCF_Location_UI::kses_th() ); ?>
+								<?php echo wp_kses( ATCF_Location_UI::sortable_th( $us_only ? __( 'State', 'as-the-crow-flies' ) : __( 'Region', 'as-the-crow-flies' ), 'region', $orderby, $order, $h('region') !== '' ), ATCF_Location_UI::kses_th() ); ?>
+								<?php echo wp_kses( ATCF_Location_UI::sortable_th( $us_only ? __( 'Zip', 'as-the-crow-flies' ) : __( 'Postal', 'as-the-crow-flies' ), 'postal_code', $orderby, $order, $h('postal_code') !== '' ), ATCF_Location_UI::kses_th() ); ?>
 								<?php if ( $multiple_countries ) : ?>
-									<?php echo wp_kses( self::sortable_th( __( 'Country', 'as-the-crow-flies' ), 'country', $orderby, $order, $h('country') !== '' ), self::kses_th() ); ?>
+									<?php echo wp_kses( ATCF_Location_UI::sortable_th( __( 'Country', 'as-the-crow-flies' ), 'country', $orderby, $order, $h('country') !== '' ), ATCF_Location_UI::kses_th() ); ?>
 								<?php endif; ?>
 								<th class="column-coords<?php echo esc_attr( $h( 'coords' ) ); ?>"><?php esc_html_e( 'Coords', 'as-the-crow-flies' ); ?></th>
-								<?php echo wp_kses( self::sortable_th( __( 'Status', 'as-the-crow-flies' ), 'geocode_status', $orderby, $order, $h('geocode_status') !== '' ), self::kses_th() ); ?>
+								<?php echo wp_kses( ATCF_Location_UI::sortable_th( __( 'Status', 'as-the-crow-flies' ), 'geocode_status', $orderby, $order, $h('geocode_status') !== '' ), ATCF_Location_UI::kses_th() ); ?>
 								<th class="column-actions<?php echo esc_attr( $h( 'actions' ) ); ?>"><?php esc_html_e( 'Actions', 'as-the-crow-flies' ); ?></th>
 							<?php $header_row = ob_get_clean(); ?>
 
 							<table class="wp-list-table widefat fixed atcf-locations-table">
-								<thead><tr><?php echo wp_kses_post( $header_row ); ?></tr></thead>
+								<thead><tr><?php echo wp_kses( $header_row, ATCF_Location_UI::kses_header_row() ); ?></tr></thead>
 								<tbody>
 								<?php $row_alt = 0; ?>
-								<?php foreach ( $rows as $loc ) : $row_alt++; ?>
+								<?php
+								foreach ( $rows as $loc ) :
+									++$row_alt;
+									?>
 									<tr id="atcf-loc-<?php echo esc_attr( $loc->id ); ?>"<?php echo 1 === $row_alt % 2 ? ' class="alternate"' : ''; ?>>
 										<th scope="row" class="check-column">
 											<input type="checkbox" name="location_ids[]" value="<?php echo esc_attr( $loc->id ); ?>" />
 										</th>
-										<?php self::render_location_cells( $loc, $multiple_countries, self::delete_url( $loc->id, $term_id ) ); ?>
+										<?php ATCF_Location_UI::render_location_cells( $loc, $multiple_countries, self::delete_url( $loc->id, $term_id ) ); ?>
 									</tr>
 									<tr id="atcf-inline-<?php echo esc_attr( $loc->id ); ?>" class="atcf-inline-edit-row" style="display:none">
 										<td colspan="<?php echo esc_attr( 9 + ( $multiple_countries ? 1 : 0 ) ); ?>" style="padding:8px 10px;background:#f9f9f9;border-top:1px solid #e0e0e0;">
 											<?php
-											self::print_inline_edit_fieldset( $loc, (string) $term_id, $taxonomy, $us_only, $multiple_countries, $term_countries );
+											ATCF_Location_UI::print_inline_edit_fieldset( $loc, (string) $term_id, $taxonomy, $us_only, $multiple_countries, $term_countries );
 											?>
 										</td>
 									</tr>
 								<?php endforeach; ?>
 								</tbody>
-								<tfoot><tr><?php echo wp_kses_post( $header_row ); ?></tr></tfoot>
+								<tfoot><tr><?php echo wp_kses( $header_row, ATCF_Location_UI::kses_header_row() ); ?></tr></tfoot>
 							</table>
 
 							<?php if ( $pages > 1 ) : ?>
 							<div class="tablenav bottom">
-								<?php ATCF_Locations_Page::render_pagination( $page, $pages, $total, 'atcf-pagination-form' ); ?>
+								<?php ATCF_Location_UI::render_pagination( $page, $pages, $total, 'atcf-pagination-form' ); ?>
 								<br class="clear" />
 							</div>
 							<?php endif; ?>
 
 						</form><!-- #atcf-locations-form -->
 						<?php if ( $pages > 1 ) : ?>
-						<?php /* Hidden forms so page-number inputs submit on Enter, preserving all filters. */ ?>
+							<?php /* Hidden forms so page-number inputs submit on Enter, preserving all filters. */ ?>
 						<form id="atcf-pagination-form" method="get" action="" style="display:none;">
-							<?php foreach ( array( 'page', 'term_id', 'orderby', 'order', 'filter_country', 'filter_locality', 'filter_region', 'filter_postal_code', 'filter_coords', 'filter_geocode_status' ) as $key ) :
+							<?php
+							foreach ( array( 'page', 'term_id', 'orderby', 'order', 'filter_country', 'filter_locality', 'filter_region', 'filter_postal_code', 'filter_coords', 'filter_geocode_status' ) as $key ) :
 								$val = sanitize_text_field( wp_unslash( $_GET[ $key ] ?? '' ) );
-								if ( '' !== $val ) : ?>
+								if ( '' !== $val ) :
+									?>
 									<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $val ); ?>" />
 								<?php endif; ?>
 							<?php endforeach; ?>
 						</form>
 						<form id="atcf-pagination-form-top" method="get" action="" style="display:none;">
-							<?php foreach ( array( 'page', 'term_id', 'orderby', 'order', 'filter_country', 'filter_locality', 'filter_region', 'filter_postal_code', 'filter_coords', 'filter_geocode_status' ) as $key ) :
+							<?php
+							foreach ( array( 'page', 'term_id', 'orderby', 'order', 'filter_country', 'filter_locality', 'filter_region', 'filter_postal_code', 'filter_coords', 'filter_geocode_status' ) as $key ) :
 								$val = sanitize_text_field( wp_unslash( $_GET[ $key ] ?? '' ) );
-								if ( '' !== $val ) : ?>
+								if ( '' !== $val ) :
+									?>
 									<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $val ); ?>" />
 								<?php endif; ?>
 							<?php endforeach; ?>
@@ -449,9 +433,9 @@ class ATCF_Locations_Page {
 					?>
 					<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
 						<button type="button" class="button atcf-geocode-term-btn"
-						        data-term-id="<?php echo esc_attr( $term_id ); ?>"
-						        data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"
-						        data-nonce="<?php echo esc_attr( wp_create_nonce( 'atcf_admin' ) ); ?>">
+								data-term-id="<?php echo esc_attr( $term_id ); ?>"
+								data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"
+								data-nonce="<?php echo esc_attr( wp_create_nonce( 'atcf_admin' ) ); ?>">
 							<?php esc_html_e( 'Geocode all', 'as-the-crow-flies' ); ?>
 						</button>
 						<button type="button"
@@ -472,7 +456,7 @@ class ATCF_Locations_Page {
 						<span class="atcf-geocode-term-status" style="color:#444;font-size:13px;"></span>
 					</div>
 
-				<?php self::render_geocode_info(); ?>
+				<?php ATCF_Location_UI::render_geocode_info(); ?>
 
 				</div>
 			</div><!-- #col-right -->
@@ -495,7 +479,7 @@ class ATCF_Locations_Page {
 		$term_id = absint( $_POST['term_id'] ?? 0 );
 		check_admin_referer( 'atcf_bulk_locations_' . $term_id, 'atcf_bulk_nonce' );
 
-		if ( ! current_user_can( 'manage_categories' ) ) {
+		if ( ! ATCF_Admin::can_edit_term( $term_id ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
 
@@ -503,7 +487,7 @@ class ATCF_Locations_Page {
 		$location_ids = array_map( 'absint', (array) ( $_POST['location_ids'] ?? array() ) );
 		$location_ids = array_values( array_filter(
 			$location_ids,
-			static function( int $id ) use ( $term_id ): bool {
+			static function ( int $id ) use ( $term_id ): bool {
 				$loc = ATCF_Locations::get( $id );
 				return null !== $loc && (int) $loc->term_id === $term_id;
 			}
@@ -533,36 +517,13 @@ class ATCF_Locations_Page {
 		$term_id = absint( $_POST['term_id'] ?? 0 );
 		check_admin_referer( 'atcf_save_location_' . $term_id, 'atcf_nonce' );
 
-		if ( ! current_user_can( 'manage_categories' ) ) {
+		$term = get_term( $term_id );
+		if ( ! ( $term instanceof WP_Term ) || ! ATCF_Admin::can_edit_term( $term_id ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
 
-		$taxonomy    = sanitize_key( $_POST['taxonomy'] ?? '' );
-		$location_id = absint( $_POST['location_id'] ?? 0 );
-
-		$data = array(
-			'term_id'      => $term_id,
-			'taxonomy'     => $taxonomy,
-			'label'        => sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) ),
-			'address_line' => sanitize_text_field( wp_unslash( $_POST['address_line'] ?? '' ) ),
-			'address_line2'=> sanitize_text_field( wp_unslash( $_POST['address_line2'] ?? '' ) ),
-			'locality'     => sanitize_text_field( wp_unslash( $_POST['locality'] ?? '' ) ),
-			'region'       => sanitize_text_field( wp_unslash( $_POST['region'] ?? '' ) ),
-			'postal_code'  => sanitize_text_field( wp_unslash( $_POST['postal_code'] ?? '' ) ),
-			'country'      => strtoupper( sanitize_text_field( wp_unslash( $_POST['country'] ?? 'US' ) ) ),
-			'lat'          => '' !== sanitize_text_field( wp_unslash( $_POST['lat'] ?? '' ) ) ? floatval( sanitize_text_field( wp_unslash( $_POST['lat'] ) ) ) : null,
-			'lng'          => '' !== sanitize_text_field( wp_unslash( $_POST['lng'] ?? '' ) ) ? floatval( sanitize_text_field( wp_unslash( $_POST['lng'] ) ) ) : null,
-		);
-
-		if ( $location_id ) {
-			$existing = ATCF_Locations::get( $location_id );
-			if ( ! $existing || (int) $existing->term_id !== $term_id ) {
-				wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
-			}
-			$result = ATCF_Locations::update( $location_id, $data );
-		} else {
-			$result = ATCF_Locations::insert( $data );
-		}
+		// The term's own taxonomy, not one the form could send.
+		$result = ATCF_Locations::insert( ATCF_Location_UI::posted_location( $term_id, $term->taxonomy ) );
 
 		$redirect = admin_url( 'admin.php?page=atcf-locations&term_id=' . $term_id );
 
@@ -587,7 +548,7 @@ class ATCF_Locations_Page {
 		$location_id = absint( $_GET['location_id'] ?? 0 );
 		check_admin_referer( 'atcf_delete_location_' . $location_id );
 
-		if ( ! current_user_can( 'manage_categories' ) ) {
+		if ( ! ATCF_Admin::can_edit_term( $term_id ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
 
@@ -611,79 +572,13 @@ class ATCF_Locations_Page {
 		$term_id = absint( $_GET['term_id'] ?? 0 );
 		check_admin_referer( 'atcf_template_' . $term_id );
 
-		if ( ! current_user_can( 'manage_categories' ) ) {
+		if ( ! ATCF_Admin::can_edit_term( $term_id ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
 
 		$term = get_term( $term_id );
 		$slug = ( $term && ! is_wp_error( $term ) ) ? $term->slug : 'locations';
-
-		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="atcf-' . sanitize_file_name( $slug ) . '-template.csv"' );
-		header( 'Pragma: no-cache' );
-
-		$out = fopen( 'php://output', 'w' );
-		fputcsv( $out, array( 'label', 'address_line', 'address_line2', 'locality', 'region', 'postal_code', 'country', 'lat', 'lng' ) );
-		fclose( $out );
-		exit;
-	}
-
-	/**
-	 * Render a location row's cells from the label to the row actions: address parts,
-	 * coordinates, geocode status, and the Edit, Geocode, Clear and Delete links.
-	 *
-	 * Shared by the term's Locations page and the All Locations page.
-	 *
-	 * @since 1.0.0
-	 * @param object $loc                Location row.
-	 * @param bool   $multiple_countries Whether to include the Country column.
-	 * @param string $delete_url         URL of the Delete link.
-	 * @return void
-	 */
-	public static function render_location_cells( $loc, bool $multiple_countries, string $delete_url ): void {
-		$nonce = wp_create_nonce( 'atcf_admin' );
-		?>
-		<td class="atcf-col-label"><?php echo esc_html( $loc->label ); ?></td>
-		<td class="atcf-col-address">
-			<?php echo esc_html( $loc->address_line ); ?>
-			<?php if ( $loc->address_line2 ) : ?><br><small><?php echo esc_html( $loc->address_line2 ); ?></small><?php endif; ?>
-		</td>
-		<td class="atcf-col-locality"><?php echo esc_html( $loc->locality ); ?></td>
-		<td class="atcf-col-region"><?php echo esc_html( $loc->region ); ?></td>
-		<td class="atcf-col-postal"><?php echo esc_html( $loc->postal_code ); ?></td>
-		<?php if ( $multiple_countries ) : ?><td class="atcf-col-country"><?php echo esc_html( $loc->country ); ?></td><?php endif; ?>
-		<td class="atcf-col-coords"><?php echo null !== $loc->lat ? '<span class="dashicons dashicons-yes-alt" title="' . esc_attr( $loc->lat . ',' . $loc->lng ) . '"></span>' : '—'; ?></td>
-		<td class="atcf-col-geocode"><?php echo esc_html( self::geocode_status_label( $loc->geocode_status ) ); ?></td>
-		<td>
-			<a href="#" class="atcf-quick-edit-link"
-			   data-id="<?php echo esc_attr( $loc->id ); ?>"
-			   data-label="<?php echo esc_attr( $loc->label ); ?>"
-			   data-address="<?php echo esc_attr( $loc->address_line ); ?>"
-			   data-address2="<?php echo esc_attr( $loc->address_line2 ); ?>"
-			   data-locality="<?php echo esc_attr( $loc->locality ); ?>"
-			   data-region="<?php echo esc_attr( $loc->region ); ?>"
-			   data-postal="<?php echo esc_attr( $loc->postal_code ); ?>"
-			   data-country="<?php echo esc_attr( $loc->country ?: 'US' ); ?>"
-			   data-lat="<?php echo esc_attr( $loc->lat ?? '' ); ?>"
-			   data-lng="<?php echo esc_attr( $loc->lng ?? '' ); ?>"
-			><?php esc_html_e( 'Edit', 'as-the-crow-flies' ); ?></a>
-			|
-			<a href="#" class="atcf-geocode-link"
-			   data-id="<?php echo esc_attr( $loc->id ); ?>"
-			   data-nonce="<?php echo esc_attr( $nonce ); ?>"
-			><?php esc_html_e( 'Geocode', 'as-the-crow-flies' ); ?></a>
-			|
-			<a href="#" class="atcf-clear-coords-link"
-			   data-id="<?php echo esc_attr( $loc->id ); ?>"
-			   data-nonce="<?php echo esc_attr( $nonce ); ?>"
-			><?php esc_html_e( 'Clear', 'as-the-crow-flies' ); ?></a>
-			|
-			<a href="<?php echo esc_url( $delete_url ); ?>"
-			   onclick="return confirm('<?php esc_attr_e( 'Delete this location?', 'as-the-crow-flies' ); ?>')">
-				<?php esc_html_e( 'Delete', 'as-the-crow-flies' ); ?>
-			</a>
-		</td>
-		<?php
+		ATCF_CSV::send_download( 'atcf-' . $slug . '-template.csv', ATCF_CSV::TERM_COLUMNS );
 	}
 
 	/**
@@ -693,46 +588,32 @@ class ATCF_Locations_Page {
 	 */
 	public static function handle_export(): void {
 		$term_id  = absint( $_GET['term_id'] ?? 0 );
-		$taxonomy = sanitize_key( $_GET['taxonomy'] ?? '' );
 		check_admin_referer( 'atcf_export_term_' . $term_id );
 
-		if ( ! current_user_can( 'manage_categories' ) ) {
+		$term = get_term( $term_id );
+		if ( ! ( $term instanceof WP_Term ) || ! ATCF_Admin::can_edit_term( $term_id ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
 
-		$term = get_term( $term_id, $taxonomy );
-		$slug = ( $term && ! is_wp_error( $term ) ) ? $term->slug : 'export';
-
-		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="atcf-' . sanitize_file_name( $slug ) . '.csv"' );
-		header( 'Pragma: no-cache' );
-
-		$out = fopen( 'php://output', 'w' );
-		fputcsv( $out, array( 'label', 'address_line', 'address_line2', 'locality', 'region', 'postal_code', 'country', 'lat', 'lng' ) );
-
-		$locations = ATCF_Locations::get_for_term( $term_id, $taxonomy );
-		foreach ( $locations as $loc ) {
-			fputcsv( $out, array(
-				ATCF_CSV::safe_cell( $loc->label ),
-				ATCF_CSV::safe_cell( $loc->address_line ),
-				ATCF_CSV::safe_cell( $loc->address_line2 ),
-				ATCF_CSV::safe_cell( $loc->locality ),
-				ATCF_CSV::safe_cell( $loc->region ),
-				ATCF_CSV::safe_cell( $loc->postal_code ),
-				ATCF_CSV::safe_cell( $loc->country ),
-				$loc->lat ?? '',
-				$loc->lng ?? '',
-			) );
-		}
-
-		fclose( $out );
-		exit;
+		ATCF_CSV::send_download(
+			'atcf-' . $term->slug . '.csv',
+			ATCF_CSV::TERM_COLUMNS,
+			ATCF_Locations::get_for_term( $term_id, $term->taxonomy )
+		);
 	}
 
 	// --------------------------------------------------------------------------
 	// Helpers
 	// --------------------------------------------------------------------------
 
+	/**
+	 * Nonced URL that deletes a location from a term's Locations screen.
+	 *
+	 * @since 1.0.0
+	 * @param int $location_id Location ID.
+	 * @param int $term_id     Term ID.
+	 * @return string
+	 */
 	private static function delete_url( int $location_id, int $term_id ): string {
 		return wp_nonce_url(
 			add_query_arg( array(
@@ -745,38 +626,10 @@ class ATCF_Locations_Page {
 	}
 
 	/**
-	 * US state codes and names.
-	 *
-	 * @since 1.0.0
-	 */
-	public static function us_states(): array {
-		return array(
-			'AL' => 'Alabama',        'AK' => 'Alaska',         'AZ' => 'Arizona',
-			'AR' => 'Arkansas',       'CA' => 'California',     'CO' => 'Colorado',
-			'CT' => 'Connecticut',    'DE' => 'Delaware',       'DC' => 'District of Columbia',
-			'FL' => 'Florida',        'GA' => 'Georgia',        'HI' => 'Hawaii',
-			'ID' => 'Idaho',          'IL' => 'Illinois',       'IN' => 'Indiana',
-			'IA' => 'Iowa',           'KS' => 'Kansas',         'KY' => 'Kentucky',
-			'LA' => 'Louisiana',      'ME' => 'Maine',          'MD' => 'Maryland',
-			'MA' => 'Massachusetts',  'MI' => 'Michigan',       'MN' => 'Minnesota',
-			'MS' => 'Mississippi',    'MO' => 'Missouri',       'MT' => 'Montana',
-			'NE' => 'Nebraska',       'NV' => 'Nevada',         'NH' => 'New Hampshire',
-			'NJ' => 'New Jersey',     'NM' => 'New Mexico',     'NY' => 'New York',
-			'NC' => 'North Carolina', 'ND' => 'North Dakota',   'OH' => 'Ohio',
-			'OK' => 'Oklahoma',       'OR' => 'Oregon',         'PA' => 'Pennsylvania',
-			'RI' => 'Rhode Island',   'SC' => 'South Carolina', 'SD' => 'South Dakota',
-			'TN' => 'Tennessee',      'TX' => 'Texas',          'UT' => 'Utah',
-			'VT' => 'Vermont',        'VA' => 'Virginia',       'WA' => 'Washington',
-			'WV' => 'West Virginia',  'WI' => 'Wisconsin',      'WY' => 'Wyoming',
-			'AS' => 'American Samoa', 'GU' => 'Guam',           'MP' => 'Northern Mariana Islands',
-			'PR' => 'Puerto Rico',    'VI' => 'U.S. Virgin Islands',
-			'AA' => 'Armed Forces Americas', 'AE' => 'Armed Forces Europe', 'AP' => 'Armed Forces Pacific',
-		);
-	}
-
-	/**
 	 * Column definitions shared by the per-term and global All Locations pages.
 	 * Used to register Screen Options and to determine which columns can be hidden.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @return array<string,string> Column key → label.
 	 */
@@ -797,6 +650,8 @@ class ATCF_Locations_Page {
 	/**
 	 * Register Screen Options (column checkboxes) and the Help tab for a
 	 * locations screen. Call from the load-{hookname} action.
+	 *
+	 * @since 1.0.0
 	 */
 	public static function register_screen_options(): void {
 		$screen = get_current_screen();
@@ -822,272 +677,4 @@ class ATCF_Locations_Page {
 		) );
 	}
 
-	/**
-	 * Table header cell that sorts the table by its column.
-	 *
-	 * @since 1.0.0
-	 */
-	public static function sortable_th( string $label, string $column, string $current, string $order, bool $hidden = false ): string {
-		$is_current = $current === $column;
-		$next_order = ( $is_current && $order === 'ASC' ) ? 'desc' : 'asc';
-		// Use 'sorted' (not 'sortable') for the active column — WP's CSS shows the
-		// filled directional arrow only on 'sorted' columns.
-		$class = $is_current
-			? 'manage-column column-' . $column . ' sorted ' . strtolower( $order )
-			: 'manage-column column-' . $column . ' sortable asc';
-		if ( $hidden ) {
-			$class .= ' hidden';
-		}
-		$url   = add_query_arg( array( 'orderby' => $column, 'order' => $next_order ) );
-		// WP uses two spans inside .sorting-indicators — one .asc and one .desc.
-		// The active direction is highlighted via th.sorted.asc/.desc CSS rules.
-		return sprintf(
-			'<th class="%s"><a href="%s"><span>%s</span>'
-			. '<span class="sorting-indicators">'
-			. '<span class="sorting-indicator asc" aria-hidden="true"></span>'
-			. '<span class="sorting-indicator desc" aria-hidden="true"></span>'
-			. '</span></a></th>',
-			esc_attr( $class ),
-			esc_url( $url ),
-			esc_html( $label )
-		);
-	}
-
-	/**
-	 * HTML allowed in sortable header cells.
-	 *
-	 * @since 1.0.0
-	 */
-	public static function kses_th(): array {
-		return array(
-			'th'   => array( 'class' => true ),
-			'a'    => array( 'href' => true ),
-			'span' => array( 'class' => true ),
-		);
-	}
-
-	/**
-	 * Label for a location's geocoding status.
-	 *
-	 * @since 1.0.0
-	 */
-	public static function geocode_status_label( ?string $status ): string {
-		if ( null === $status ) {
-			return __( 'User-provided', 'as-the-crow-flies' );
-		}
-		switch ( $status ) {
-			case 'pending':
-				return __( 'Pending', 'as-the-crow-flies' );
-			case 'matched':
-				return __( 'Census', 'as-the-crow-flies' );
-			case 'tie':
-				return __( 'Census (tie)', 'as-the-crow-flies' );
-			case 'matched_nominatim':
-				return __( 'OpenStreetMap', 'as-the-crow-flies' );
-			case 'no_match':
-				return __( 'No match', 'as-the-crow-flies' );
-			case 'failed':
-				return __( 'Failed', 'as-the-crow-flies' );
-			default:
-				return $status;
-		}
-	}
-
-	/**
-	 * Print the inline-edit fieldset for one location row.
-	 * Used by both the per-term page and the global All Locations page.
-	 *
-	 * @since 1.0.0
-	 * @param object   $loc                Location row object.
-	 * @param string   $save_term_id       Value for Save button data-term-id.
-	 * @param string   $save_taxonomy      Value for Save button data-taxonomy.
-	 * @param bool     $us_only            Whether all locations in this context are US-only.
-	 * @param bool     $multiple_countries Whether multiple countries are present.
-	 * @param string[] $countries          Available country codes for the dropdown.
-	 */
-	public static function print_inline_edit_fieldset(
-		object $loc,
-		string $save_term_id,
-		string $save_taxonomy,
-		bool   $us_only,
-		bool   $multiple_countries,
-		array  $countries
-	): void {
-		?>
-		<fieldset style="margin:0;padding:0;border:none;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;">
-			<label style="flex:1 1 140px">
-				<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'Label', 'as-the-crow-flies' ); ?></span>
-				<input type="text" class="atcf-ie-label regular-text" style="width:100%" />
-			</label>
-			<label style="flex:2 1 200px">
-				<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'Street', 'as-the-crow-flies' ); ?></span>
-				<input type="text" class="atcf-ie-address regular-text" style="width:100%" />
-			</label>
-			<label style="flex:1 1 140px">
-				<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'Unit / Suite', 'as-the-crow-flies' ); ?></span>
-				<input type="text" class="atcf-ie-address2 regular-text" style="width:100%" />
-			</label>
-			<div style="flex:3 1 280px;display:flex;gap:6px;align-items:flex-end;min-width:0;">
-				<label style="flex:3;min-width:0;">
-					<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'City', 'as-the-crow-flies' ); ?></span>
-					<input type="text" class="atcf-ie-locality" style="width:100%" />
-				</label>
-				<label style="flex:1;min-width:0;">
-					<span style="display:block;font-weight:600;margin-bottom:3px"><?php echo esc_html( $us_only ? __( 'State', 'as-the-crow-flies' ) : __( 'Region', 'as-the-crow-flies' ) ); ?></span>
-					<input type="text" class="atcf-ie-region" style="width:100%"<?php echo $us_only ? ' list="atcf_us_states"' : ''; ?> />
-				</label>
-				<label style="flex:0 0 65px">
-					<span style="display:block;font-weight:600;margin-bottom:3px"><?php echo esc_html( $us_only ? __( 'Zip', 'as-the-crow-flies' ) : __( 'Postal', 'as-the-crow-flies' ) ); ?></span>
-					<input type="text" class="atcf-ie-postal" style="width:65px" />
-				</label>
-				<?php if ( $us_only ) : ?>
-					<input type="hidden" class="atcf-ie-country" value="US" />
-				<?php elseif ( $multiple_countries ) : ?>
-					<label style="flex:0 0 auto">
-						<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'Country', 'as-the-crow-flies' ); ?></span>
-						<select class="atcf-ie-country">
-							<?php foreach ( $countries as $code ) : ?>
-								<option value="<?php echo esc_attr( $code ); ?>"><?php echo esc_html( $code ); ?></option>
-							<?php endforeach; ?>
-						</select>
-					</label>
-				<?php else : ?>
-					<label style="flex:0 0 46px">
-						<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'CC', 'as-the-crow-flies' ); ?></span>
-						<input type="text" class="atcf-ie-country" maxlength="2" style="width:46px" />
-					</label>
-				<?php endif; ?>
-			</div>
-			<label style="flex:0 1 90px">
-				<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'Lat', 'as-the-crow-flies' ); ?></span>
-				<input type="number" step="any" class="atcf-ie-lat" style="width:100%" />
-			</label>
-			<label style="flex:0 1 90px">
-				<span style="display:block;font-weight:600;margin-bottom:3px"><?php esc_html_e( 'Lng', 'as-the-crow-flies' ); ?></span>
-				<input type="number" step="any" class="atcf-ie-lng" style="width:100%" />
-			</label>
-			<div style="margin-left:auto;display:flex;gap:8px;align-items:flex-end;">
-				<button type="button" class="button button-primary atcf-ie-save"
-				        data-id="<?php echo esc_attr( $loc->id ); ?>"
-				        data-term-id="<?php echo esc_attr( $save_term_id ); ?>"
-				        data-taxonomy="<?php echo esc_attr( $save_taxonomy ); ?>"
-				        data-nonce="<?php echo esc_attr( wp_create_nonce( 'atcf_admin' ) ); ?>"
-				><?php esc_html_e( 'Save', 'as-the-crow-flies' ); ?></button>
-				<button type="button" class="button atcf-ie-cancel"
-				        data-id="<?php echo esc_attr( $loc->id ); ?>"
-				><?php esc_html_e( 'Cancel', 'as-the-crow-flies' ); ?></button>
-				<span class="atcf-ie-status" style="color:#444;font-size:13px"></span>
-			</div>
-		</fieldset>
-		<?php
-	}
-
-	/**
-	 * Render the "About coordinates" informational block.
-	 * Used by both the per-term page and the global All Locations page.
-	 */
-	public static function render_geocode_info(): void {
-		?>
-		<div class="atcf-geocode-info" style="margin-top:16px;padding:12px 14px;background:#f9f9f9;border:1px solid #dcdcde;border-radius:3px;font-size:13px;">
-			<strong><?php esc_html_e( 'About coordinates', 'as-the-crow-flies' ); ?></strong>
-			<p style="margin:6px 0 0;"><?php esc_html_e( 'Distance calculations between locations with known coordinates are supported worldwide. When coordinates are not available, the centroid of the postal code area is used instead. Entered US addresses are automatically geocoded via the Census Geocoder or OpenStreetMap — this runs in the background hourly after import.', 'as-the-crow-flies' ); ?></p>
-		</div>
-		<?php
-	}
-	/**
-	 * Render the CSV import options shared by the per-term and global import forms:
-	 * the file field, the "Match existing rows by" choices and the conflict mode.
-	 *
-	 * @since 1.0.0
-	 * @param string $template_url URL of the CSV template download.
-	 */
-	public static function render_import_options( string $template_url ): void {
-		?>
-		<div class="form-field">
-			<label><input type="file" name="atcf_csv" accept=".csv" required /></label>
-			<p><a href="<?php echo esc_url( $template_url ); ?>"><?php esc_html_e( '↓ Download CSV template', 'as-the-crow-flies' ); ?></a></p>
-		</div>
-		<fieldset class="atcf-conflict-detection">
-			<legend><?php esc_html_e( 'Match existing rows by:', 'as-the-crow-flies' ); ?></legend>
-			<label><input type="checkbox" name="conflict_address" value="1" class="atcf-conflict-address" <?php checked( (bool) get_option( 'atcf_conflict_address', true ) ); ?> /> <?php esc_html_e( 'Address + postal code', 'as-the-crow-flies' ); ?></label>
-			<label><input type="checkbox" name="conflict_label" value="1" <?php checked( (bool) get_option( 'atcf_conflict_label', false ) ); ?> /> <?php esc_html_e( 'Label', 'as-the-crow-flies' ); ?></label>
-			<label><input type="checkbox" name="conflict_coords" value="1" class="atcf-conflict-coords" <?php checked( (bool) get_option( 'atcf_conflict_coords', false ) ); ?> /> <?php esc_html_e( 'Coordinates', 'as-the-crow-flies' ); ?></label>
-		<div class="atcf-coords-proximity-row" style="display:none;margin-left:22px;margin-top:2px;">
-			<label><input type="radio" name="conflict_coords_mode" value="exact" class="atcf-coords-mode" checked /> <?php esc_html_e( 'Exact match', 'as-the-crow-flies' ); ?></label>
-			<label>
-				<input type="radio" name="conflict_coords_mode" value="within" class="atcf-coords-mode" />
-				<?php esc_html_e( 'Within', 'as-the-crow-flies' ); ?>
-				<input type="number" name="conflict_coords_radius" class="atcf-coords-radius-input small-text" step="1" min="0" disabled />
-				<span class="atcf-coords-subunit"></span>
-				<?php esc_html_e( 'of each other', 'as-the-crow-flies' ); ?>
-			</label>
-		</div>
-		</fieldset>
-		<fieldset class="atcf-upload-mode">
-			<legend><?php esc_html_e( 'On conflict:', 'as-the-crow-flies' ); ?></legend>
-			<label><input type="radio" name="upload_mode" value="update" checked /> <?php esc_html_e( 'Update', 'as-the-crow-flies' ); ?></label>
-			<label><input type="radio" name="upload_mode" value="skip" /> <?php esc_html_e( 'Skip', 'as-the-crow-flies' ); ?></label>
-			<label><input type="radio" name="upload_mode" value="reject" /> <?php esc_html_e( 'Reject all', 'as-the-crow-flies' ); ?></label>
-		</fieldset>
-		<?php
-	}
-	/**
-	 * Render the list table's page links, as WordPress list tables do.
-	 *
-	 * @since 1.0.0
-	 * @param int    $page    Current page.
-	 * @param int    $pages   Number of pages.
-	 * @param int    $total   Number of items.
-	 * @param string $form_id ID of the hidden GET form the page number input submits.
-	 */
-	public static function render_pagination( int $page, int $pages, int $total, string $form_id ): void {
-		$input_id = $form_id . '-page';
-		?>
-		<div class="tablenav-pages">
-			<span class="displaying-num">
-				<?php
-				/* translators: %d: total number of locations */
-				printf( esc_html( _n( '%d item', '%d items', $total, 'as-the-crow-flies' ) ), (int) $total );
-				?>
-			</span>
-			<span class="pagination-links">
-				<?php if ( $page > 1 ) : ?>
-					<a class="first-page button" href="<?php echo esc_url( add_query_arg( 'paged', 1 ) ); ?>">
-						<span class="screen-reader-text"><?php esc_html_e( 'First page', 'as-the-crow-flies' ); ?></span>
-						<span aria-hidden="true">«</span>
-					</a>
-					<a class="prev-page button" href="<?php echo esc_url( add_query_arg( 'paged', $page - 1 ) ); ?>">
-						<span class="screen-reader-text"><?php esc_html_e( 'Previous page', 'as-the-crow-flies' ); ?></span>
-						<span aria-hidden="true">‹</span>
-					</a>
-				<?php else : ?>
-					<span class="tablenav-pages-navspan button disabled" aria-hidden="true">«</span>
-					<span class="tablenav-pages-navspan button disabled" aria-hidden="true">‹</span>
-				<?php endif; ?>
-				<span class="paging-input">
-					<label for="<?php echo esc_attr( $input_id ); ?>" class="screen-reader-text"><?php esc_html_e( 'Current page', 'as-the-crow-flies' ); ?></label>
-					<input class="current-page" id="<?php echo esc_attr( $input_id ); ?>" type="text"
-					       name="paged" value="<?php echo esc_attr( $page ); ?>" size="<?php echo esc_attr( strlen( (string) $pages ) ); ?>"
-					       form="<?php echo esc_attr( $form_id ); ?>" />
-					<span class="tablenav-paging-text"> <?php esc_html_e( 'of', 'as-the-crow-flies' ); ?>
-						<span class="total-pages"><?php echo (int) $pages; ?></span>
-					</span>
-				</span>
-				<?php if ( $page < $pages ) : ?>
-					<a class="next-page button" href="<?php echo esc_url( add_query_arg( 'paged', $page + 1 ) ); ?>">
-						<span class="screen-reader-text"><?php esc_html_e( 'Next page', 'as-the-crow-flies' ); ?></span>
-						<span aria-hidden="true">›</span>
-					</a>
-					<a class="last-page button" href="<?php echo esc_url( add_query_arg( 'paged', $pages ) ); ?>">
-						<span class="screen-reader-text"><?php esc_html_e( 'Last page', 'as-the-crow-flies' ); ?></span>
-						<span aria-hidden="true">»</span>
-					</a>
-				<?php else : ?>
-					<span class="tablenav-pages-navspan button disabled" aria-hidden="true">›</span>
-					<span class="tablenav-pages-navspan button disabled" aria-hidden="true">»</span>
-				<?php endif; ?>
-			</span>
-		</div>
-		<?php
-	}
 }

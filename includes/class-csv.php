@@ -32,10 +32,54 @@ class ATCF_CSV {
 	}
 
 	// Column names recognized in CSV headers (lowercase).
+	/** Columns of a term's location CSV (export and template). */
+	const TERM_COLUMNS = array( 'label', 'address_line', 'address_line2', 'locality', 'region', 'postal_code', 'country', 'lat', 'lng' );
+
+	/** Columns of the all-locations CSV (export and template): each row names its term. */
+	const GLOBAL_COLUMNS = array( 'taxonomy', 'term_slug', 'country', 'label', 'address_line', 'address_line2', 'locality', 'region', 'postal_code', 'lat', 'lng' );
+
+	/**
+	 * Send a CSV download and end the request: a header row of the given columns, then
+	 * one row per location. Text cells go through safe_cell(); coordinates and the
+	 * taxonomy are written as they are.
+	 *
+	 * @since 1.0.0
+	 * @param string   $filename  Download file name.
+	 * @param string[] $columns   TERM_COLUMNS or GLOBAL_COLUMNS.
+	 * @param iterable $locations Location rows (objects); for GLOBAL_COLUMNS each also
+	 *                            has term_slug. Empty for a template.
+	 */
+	public static function send_download( string $filename, array $columns, iterable $locations = array() ): void {
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $filename ) . '"' );
+		header( 'Pragma: no-cache' );
+
+		$out = fopen( 'php://output', 'w' );
+		fputcsv( $out, $columns, ',', '"', '' );
+		foreach ( $locations as $loc ) {
+			$row = array();
+			foreach ( $columns as $column ) {
+				$value = $loc->$column ?? '';
+				$row[] = in_array( $column, array( 'lat', 'lng', 'taxonomy' ), true ) ? (string) $value : self::safe_cell( $value );
+			}
+			fputcsv( $out, $row, ',', '"', '' );
+		}
+		fclose( $out );
+		exit;
+	}
+
 	const KNOWN_COLUMNS = array(
-		'taxonomy', 'term_slug', 'country', 'label',
-		'address_line', 'address_line2', 'locality', 'region',
-		'postal_code', 'lat', 'lng',
+		'taxonomy',
+		'term_slug',
+		'country',
+		'label',
+		'address_line',
+		'address_line2',
+		'locality',
+		'region',
+		'postal_code',
+		'lat',
+		'lng',
 	);
 
 	// --------------------------------------------------------------------------
@@ -44,6 +88,8 @@ class ATCF_CSV {
 
 	/**
 	 * Import a term-scoped CSV file.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param string $tmp_path    Path to the uploaded file.
 	 * @param int    $term_id     Term ID (from context; CSV may optionally include term_slug).
@@ -72,17 +118,17 @@ class ATCF_CSV {
 		$first_row = $first_data_row;
 		while ( true ) {
 			if ( null !== $first_row ) {
-				$raw      = $first_row;
+				$raw       = $first_row;
 				$first_row = null;
 			} else {
-				$raw = fgetcsv( $handle );
+				$raw = fgetcsv( $handle, 0, ',', '"', '' );
 				if ( false === $raw ) {
 					break;
 				}
 			}
 
 			if ( empty( array_filter( $raw ) ) ) {
-				$row_num++;
+				++$row_num;
 				continue;
 			}
 
@@ -99,8 +145,11 @@ class ATCF_CSV {
 
 			$data['term_id']  = $term_id;
 			$data['taxonomy'] = $taxonomy;
-			$rows[]           = array( 'row_num' => $row_num, 'data' => $data );
-			$row_num++;
+			$rows[]           = array(
+				'row_num' => $row_num,
+				'data' => $data,
+			);
+			++$row_num;
 		}
 
 		fclose( $handle );
@@ -118,6 +167,8 @@ class ATCF_CSV {
 
 	/**
 	 * Import a global CSV file (taxonomy + term_slug columns).
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param string $tmp_path Path to the uploaded file.
 	 * @param string $mode     'update', 'skip', or 'reject'.
@@ -143,21 +194,21 @@ class ATCF_CSV {
 				$raw       = $first_row;
 				$first_row = null;
 			} else {
-				$raw = fgetcsv( $handle );
+				$raw = fgetcsv( $handle, 0, ',', '"', '' );
 				if ( false === $raw ) {
 					break;
 				}
 			}
 
 			if ( empty( array_filter( $raw ) ) ) {
-				$row_num++;
+				++$row_num;
 				continue;
 			}
 
 			$data = self::map_row( $raw, $header_map, true );
 
-			$taxonomy    = sanitize_key( $data['taxonomy'] ?? '' );
-			$term_slug   = sanitize_title( $data['term_slug'] ?? '' );
+			$taxonomy  = sanitize_key( $data['taxonomy'] ?? '' );
+			$term_slug = sanitize_title( $data['term_slug'] ?? '' );
 
 			if ( '' === $taxonomy || '' === $term_slug ) {
 				$errors[] = sprintf(
@@ -165,22 +216,26 @@ class ATCF_CSV {
 					__( 'Row %d: taxonomy and term_slug are required.', 'as-the-crow-flies' ),
 					$row_num
 				);
-				$row_num++;
+				++$row_num;
 				continue;
 			}
 
 			$term = get_term_by( 'slug', $term_slug, $taxonomy );
-			if ( ! $term ) {
-				// Skip rows for terms that don't exist on this site; count as skipped.
-				$unknown_skipped++;
-				$row_num++;
+			if ( ! $term || ! ATCF_Admin::can_edit_term( $term->term_id ) ) {
+				// Skip rows for terms that don't exist on this site, are in a taxonomy not
+				// enabled for locations, or the user can't edit; count as skipped.
+				++$unknown_skipped;
+				++$row_num;
 				continue;
 			}
 
 			$data['term_id']  = $term->term_id;
 			$data['taxonomy'] = $term->taxonomy;
-			$rows[]           = array( 'row_num' => $row_num, 'data' => $data );
-			$row_num++;
+			$rows[]           = array(
+				'row_num' => $row_num,
+				'data' => $data,
+			);
+			++$row_num;
 		}
 
 		fclose( $handle );
@@ -203,6 +258,8 @@ class ATCF_CSV {
 	/**
 	 * Insert/update/skip rows based on conflict detection mode.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param array[] $rows     Each element: [ row_num => int, data => array ].
 	 * @param string  $mode     'update', 'skip', or 'reject'.
 	 * @param array   $conflict Which criteria to check.
@@ -223,8 +280,8 @@ class ATCF_CSV {
 		if ( 'reject' === $mode ) {
 			$conflicts_found = array();
 			foreach ( $rows as $entry ) {
-				$data    = $entry['data'];
-				$term_id = (int) $data['term_id'];
+				$data     = $entry['data'];
+				$term_id  = (int) $data['term_id'];
 				$existing = self::find_conflict( $term_id, $data['taxonomy'], $data, $conflict );
 				if ( null !== $existing ) {
 					$conflicts_found[] = $entry['row_num'];
@@ -243,30 +300,37 @@ class ATCF_CSV {
 		}
 
 		foreach ( $rows as $entry ) {
-			$data    = $entry['data'];
-			$term_id = (int) $data['term_id'];
+			$data     = $entry['data'];
+			$term_id  = (int) $data['term_id'];
 			$taxonomy = $data['taxonomy'];
 
 			$existing = self::find_conflict( $term_id, $taxonomy, $data, $conflict );
 
 			if ( null !== $existing ) {
 				if ( 'skip' === $mode ) {
-					$skipped++;
+					++$skipped;
 					continue;
 				}
-				// 'update'.
+				// 'update'. A row with no coordinates keeps the existing ones while the address
+				// is unchanged (non-US coordinates can't be geocoded again).
+				if ( '' === trim( (string) ( $data['lat'] ?? '' ) ) && '' === trim( (string) ( $data['lng'] ?? '' ) )
+					&& null !== $existing->lat && self::same_address( $data, $existing ) ) {
+					$data['lat']            = $existing->lat;
+					$data['lng']            = $existing->lng;
+					$data['geocode_status'] = $existing->geocode_status;
+				}
 				$result = ATCF_Locations::update( (int) $existing->id, $data );
 				if ( is_wp_error( $result ) ) {
-					$errors++;
+					++$errors;
 				} else {
-					$updated++;
+					++$updated;
 				}
 			} else {
 				$result = ATCF_Locations::insert( $data );
 				if ( is_wp_error( $result ) ) {
-					$errors++;
+					++$errors;
 				} else {
-					$inserted++;
+					++$inserted;
 				}
 			}
 		}
@@ -280,9 +344,124 @@ class ATCF_CSV {
 	}
 
 	/**
+	 * Whether an incoming row has the same address identity as a stored location: the
+	 * normalized first and second address lines (a secondary part such as a suite split
+	 * off the first line, as when saving), postal code and country, the first line and
+	 * postal code non-empty. Different suites of one building are different places.
+	 *
+	 * @since 1.0.0
+	 * @param array  $data Incoming row data.
+	 * @param object $loc  Stored location row.
+	 * @return bool
+	 */
+	private static function same_address( array $data, object $loc ): bool {
+		$line1 = (string) ( $data['address_line'] ?? '' );
+		$line2 = (string) ( $data['address_line2'] ?? '' );
+		if ( '' === trim( $line2 ) ) {
+			list( $line1, $line2 ) = ATCF_Locations::split_secondary_address( $line1 );
+		}
+		$country   = strtoupper( (string) ( $data['country'] ?? 'US' ) );
+		$new_line1 = ATCF_Locations::normalize_address_line1( $line1 );
+		$new_pc    = ATCF_Distance::normalize_postal_code( (string) ( $data['postal_code'] ?? '' ), $country );
+
+		return '' !== $new_line1 && '' !== $new_pc
+			&& $new_line1 === $loc->address_line_normalized
+			&& ATCF_Locations::normalize_address_line2( $line2 ) === (string) $loc->address_line2_normalized
+			&& $new_pc === $loc->postal_code
+			&& $country === $loc->country;
+	}
+
+	/**
+	 * The normalized second address line of an incoming row: its address_line2, or the
+	 * secondary part split off address_line (as when saving).
+	 *
+	 * @since 1.0.0
+	 * @param array $data Incoming row data.
+	 * @return string
+	 */
+	private static function incoming_suite( array $data ): string {
+		$line2 = (string) ( $data['address_line2'] ?? '' );
+		if ( '' === trim( $line2 ) ) {
+			$line2 = ATCF_Locations::split_secondary_address( (string) ( $data['address_line'] ?? '' ) )[1];
+		}
+		return ATCF_Locations::normalize_address_line2( $line2 );
+	}
+
+	/**
+	 * The conflict criteria chosen in an import form, sanitized (see find_conflict()).
+	 * The caller passes the submitted fields after verifying the request's nonce.
+	 *
+	 * @since 1.0.0
+	 * @param array $input Submitted form fields, unslashed.
+	 * @return array Criteria flags: address, label, coords (bool), coords_mode ('exact' or
+	 *               'within'), coords_radius (float, feet or meters).
+	 */
+	public static function conflict_criteria( array $input ): array {
+		$mode = sanitize_key( (string) ( $input['conflict_coords_mode'] ?? 'exact' ) );
+		return array(
+			'address'       => ! empty( $input['conflict_address'] ),
+			'label'         => ! empty( $input['conflict_label'] ),
+			'coords'        => ! empty( $input['conflict_coords'] ),
+			'coords_mode'   => 'within' === $mode ? 'within' : 'exact',
+			'coords_radius' => max( 0.0, (float) ( $input['conflict_coords_radius'] ?? 0 ) ),
+		);
+	}
+
+	/**
+	 * A translated summary of an import result, for the admin notice or AJAX reply.
+	 *
+	 * @since 1.0.0
+	 * @param array $result Counts: inserted, updated, skipped, errors, and (global import)
+	 *                      unknown_skipped.
+	 * @return string
+	 */
+	public static function import_summary( array $result ): string {
+		$text = sprintf(
+			/* translators: 1: inserted count, 2: updated count, 3: skipped (conflict) count */
+			__( 'Import complete: %1$d inserted, %2$d updated, %3$d skipped.', 'as-the-crow-flies' ),
+			(int) ( $result['inserted'] ?? 0 ),
+			(int) ( $result['updated'] ?? 0 ),
+			(int) ( $result['skipped'] ?? 0 )
+		);
+		$errors = (int) ( $result['errors'] ?? 0 );
+		if ( $errors > 0 ) {
+			$text .= ' ' . sprintf(
+				/* translators: %d: number of rows that failed to save due to a validation error */
+				_n( '%d row failed due to a validation error.', '%d rows failed due to validation errors.', $errors, 'as-the-crow-flies' ),
+				$errors
+			);
+		}
+		$unknown = (int) ( $result['unknown_skipped'] ?? 0 );
+		if ( $unknown > 0 ) {
+			$text .= ' ' . sprintf(
+				/* translators: %d: number of rows skipped because their term doesn't exist, or its taxonomy isn't enabled for locations or can't be edited by the user */
+				_n( '%d row skipped (unknown term, or one you can\'t add locations to).', '%d rows skipped (unknown terms, or ones you can\'t add locations to).', $unknown, 'as-the-crow-flies' ),
+				$unknown
+			);
+		}
+		return $text;
+	}
+
+	/**
+	 * A translated notice that some non-US locations have no coordinates (they can't be
+	 * geocoded automatically), with what to do about it.
+	 *
+	 * @since 1.0.0
+	 * @param int $count Number of such locations.
+	 * @return string
+	 */
+	public static function non_us_without_coords_notice( int $count ): string {
+		/* translators: %d: number of locations */
+		return sprintf( _n( '%d non-US address has no coordinates.', '%d non-US addresses have no coordinates.', $count, 'as-the-crow-flies' ), $count )
+			. ' ' . __( 'Export them, add coordinates via Geocodio or OpenCage, and re-import with lat/lng filled in.', 'as-the-crow-flies' );
+	}
+
+	/**
 	 * Find an existing location that conflicts with a given data row.
 	 *
 	 * OR logic: any checked criterion matching triggers a conflict.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param int    $term_id  Term ID.
 	 * @param string $taxonomy Taxonomy.
@@ -295,17 +474,8 @@ class ATCF_CSV {
 
 		foreach ( $existing as $loc ) {
 			// Address conflict: same normalized address_line + postal_code + country.
-			if ( ! empty( $conflict['address'] ) ) {
-				$new_line1 = ATCF_Locations::normalize_address_line1( $data['address_line'] ?? '' );
-				$new_pc    = ATCF_Distance::normalize_postal_code( $data['postal_code'] ?? '', $data['country'] ?? 'US' );
-				$new_ctry  = strtoupper( $data['country'] ?? 'US' );
-
-				if ( '' !== $new_line1 && '' !== $new_pc
-					&& $new_line1  === $loc->address_line_normalized
-					&& $new_pc     === $loc->postal_code
-					&& $new_ctry   === $loc->country ) {
-					return $loc;
-				}
+			if ( ! empty( $conflict['address'] ) && self::same_address( $data, $loc ) ) {
+				return $loc;
 			}
 
 			// Label conflict.
@@ -315,20 +485,21 @@ class ATCF_CSV {
 				}
 			}
 
-			// Coordinate conflict: both sides must have non-null lat/lng.
+			// Coordinate conflict: both sides must have non-null lat/lng, and not name
+			// different suites (they share a building's coordinates).
+			$data_lat = $data['lat'] ?? null;
+			$data_lng = $data['lng'] ?? null;
 			if ( ! empty( $conflict['coords'] )
 				&& null !== $loc->lat && null !== $loc->lng
-				&& null !== $data['lat'] && null !== $data['lng'] ) {
+				&& null !== $data_lat && '' !== $data_lat && null !== $data_lng && '' !== $data_lng
+				&& ! ATCF_Locations::different_suites( self::incoming_suite( $data ), (string) $loc->address_line2_normalized ) ) {
 				if ( 'within' === ( $conflict['coords_mode'] ?? 'exact' ) && ! empty( $conflict['coords_radius'] ) ) {
-					$dist_km   = ATCF_Distance::great_circle_distance(
+					$dist_km = ATCF_Distance::great_circle_distance(
 						(float) $data['lat'], (float) $data['lng'],
 						(float) $loc->lat, (float) $loc->lng
 					);
-					$units     = (string) get_option( 'atcf_distance_units', 'miles' );
 					// coords_radius is in feet (miles mode) or meters (km mode).
-					$radius_km = 'km' === $units
-						? (float) $conflict['coords_radius'] / 1000.0
-						: (float) $conflict['coords_radius'] / 3280.84;
+					$radius_km = ATCF_Distance::sub_unit_to_km( (float) $conflict['coords_radius'], (string) get_option( 'atcf_distance_units', 'miles' ) );
 					if ( $dist_km <= $radius_km ) {
 						return $loc;
 					}
@@ -349,16 +520,18 @@ class ATCF_CSV {
 	/**
 	 * Detect whether the first row is a header by matching column names.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param resource $handle Open file handle (position at start).
 	 * @return array [ header_map (array|null), first_data_row (array|null) ]
 	 */
 	private static function detect_header( $handle ): array {
-		$first_row = fgetcsv( $handle );
+		$first_row = fgetcsv( $handle, 0, ',', '"', '' );
 		if ( false === $first_row ) {
 			return array( null, null );
 		}
 
-		$lower  = array_map( 'strtolower', array_map( 'trim', $first_row ) );
+		$lower   = array_map( 'strtolower', array_map( 'trim', $first_row ) );
 		$matches = array_intersect( $lower, self::KNOWN_COLUMNS );
 
 		if ( count( $matches ) >= 2 ) {
@@ -378,6 +551,8 @@ class ATCF_CSV {
 
 	/**
 	 * Map a CSV row to a data array using header map or fixed column order.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param string[]   $raw        Raw CSV columns.
 	 * @param array|null $header_map Column name → index map; null = fixed order.
@@ -500,6 +675,8 @@ class ATCF_CSV {
 	/**
 	 * Open a file for reading, returning WP_Error on failure.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param string $path File path.
 	 * @return resource|WP_Error
 	 */
@@ -508,6 +685,21 @@ class ATCF_CSV {
 		if ( false === $handle ) {
 			return new WP_Error( 'atcf_file_open', __( 'Could not open file for reading.', 'as-the-crow-flies' ) );
 		}
+		self::rewind_past_bom( $handle );
 		return $handle;
+	}
+
+	/**
+	 * Move a file handle to the start of its data: past the UTF-8 byte order mark that
+	 * Excel's "CSV UTF-8" writes, so the first header cell still matches by name.
+	 *
+	 * @since 1.0.0
+	 * @param resource $handle Open file handle.
+	 */
+	public static function rewind_past_bom( $handle ): void {
+		rewind( $handle );
+		if ( "\xEF\xBB\xBF" !== fgets( $handle, 4 ) ) { // Reads at most 3 bytes.
+			rewind( $handle );
+		}
 	}
 }

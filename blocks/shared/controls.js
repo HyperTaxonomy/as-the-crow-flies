@@ -1,7 +1,7 @@
 /**
  * Inspector controls the blocks share: taxonomy, term and group pickers, unit and directions options.
  *
- * @package AsTheCrowFlies
+ * @package AsCrowFlies
  */
 
 import { __, sprintf } from '@wordpress/i18n';
@@ -16,21 +16,22 @@ import { useSelect } from '@wordpress/data';
 import { decodeEntities } from '@wordpress/html-entities';
 
 /**
- * Options for a taxonomy SelectControl: every publicly queryable taxonomy, after an
- * empty first option.
+ * Options for a taxonomy SelectControl: the taxonomies enabled for locations in
+ * Settings, after an empty first option.
  *
  * @param {string} emptyLabel Label of the empty option.
  * @return {Array} SelectControl options.
  */
 export function useTaxonomyOptions( emptyLabel ) {
+	const enabled    = ( window.atcfEditorData && window.atcfEditorData.taxonomies ) || [];
 	const taxonomies = useSelect( ( select ) => {
 		const all = select( 'core' ).getTaxonomies( { per_page: -1 } );
 		return all
 			? all
-				.filter( ( t ) => t.visibility?.publicly_queryable )
+				.filter( ( t ) => enabled.includes( t.slug ) )
 				.map( ( t ) => ( { label: t.name + ' (' + t.slug + ')', value: t.slug } ) )
 			: [];
-	}, [] );
+	}, [ enabled ] );
 	return [ { label: emptyLabel, value: '' }, ...taxonomies ];
 }
 

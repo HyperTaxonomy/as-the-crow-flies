@@ -18,15 +18,18 @@ class ATCF_Settings_Page {
 	 * @since 1.0.0
 	 */
 	public static function register(): void {
-		add_action( 'admin_menu',  array( __CLASS__, 'add_menu' ) );
-		add_action( 'admin_init',  array( __CLASS__, 'register_settings' ) );
-		add_action( 'admin_post_atcf_reimport_us',       array( __CLASS__, 'handle_reimport_us' ) );
-		add_action( 'admin_post_atcf_download_census',   array( __CLASS__, 'handle_download_census' ) );
-		add_action( 'admin_post_atcf_upload_zcta',       array( __CLASS__, 'handle_upload_zcta' ) );
-		add_action( 'admin_post_atcf_upload_geonames',   array( __CLASS__, 'handle_upload_geonames' ) );
-		add_action( 'admin_post_atcf_delete_country',    array( __CLASS__, 'handle_delete_country' ) );
-		add_action( 'admin_post_atcf_toggle_country',    array( __CLASS__, 'handle_toggle_country' ) );
-		add_action( 'admin_post_atcf_toggle_us',         array( __CLASS__, 'handle_toggle_us' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ) );
+		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
+		// options.php requires manage_options unless told otherwise. The General tab is open
+		// to everyone who can open the page; the Advanced tab stays with administrators.
+		add_filter( 'option_page_capability_atcf_settings_general', static fn() => 'manage_categories' );
+		add_action( 'admin_post_atcf_reimport_us', array( __CLASS__, 'handle_reimport_us' ) );
+		add_action( 'admin_post_atcf_download_census', array( __CLASS__, 'handle_download_census' ) );
+		add_action( 'admin_post_atcf_upload_zcta', array( __CLASS__, 'handle_upload_zcta' ) );
+		add_action( 'admin_post_atcf_upload_geonames', array( __CLASS__, 'handle_upload_geonames' ) );
+		add_action( 'admin_post_atcf_delete_country', array( __CLASS__, 'handle_delete_country' ) );
+		add_action( 'admin_post_atcf_toggle_country', array( __CLASS__, 'handle_toggle_country' ) );
+		add_action( 'admin_post_atcf_toggle_us', array( __CLASS__, 'handle_toggle_us' ) );
 		// Note: atcf_geocode_now, export_all_csv, import_global_csv, download_global_template
 		// are handled by ATCF_Locations_Global::register().
 	}
@@ -47,6 +50,50 @@ class ATCF_Settings_Page {
 	}
 
 	/**
+	 * Sanitize a setting that takes one of a fixed set of values.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed    $value   Submitted value.
+	 * @param string[] $choices Allowed values.
+	 * @param string   $default Value used when the submitted one isn't allowed.
+	 * @return string
+	 */
+	public static function sanitize_choice( $value, array $choices, string $default ): string {
+		$value = sanitize_key( (string) $value );
+		return in_array( $value, $choices, true ) ? $value : $default;
+	}
+
+	/**
+	 * The taxonomies offered under Enabled Taxonomies: public ones with an admin UI, except
+	 * HyperTaxonomy's group taxonomy (groups hold no locations).
+	 *
+	 * @since 1.0.0
+	 * @return WP_Taxonomy[] Keyed by taxonomy name.
+	 */
+	public static function selectable_taxonomies(): array {
+		$taxonomies = get_taxonomies( array(
+			'public'  => true,
+			'show_ui' => true,
+		), 'objects' );
+		unset( $taxonomies['group'] );
+		return $taxonomies;
+	}
+
+	/**
+	 * Sanitize the enabled taxonomies setting: names of selectable taxonomies only.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string[]
+	 */
+	public static function sanitize_taxonomy_list( $value ): array {
+		$value = is_array( $value ) ? array_map( 'sanitize_key', array_map( 'strval', $value ) ) : array();
+		return array_values( array_unique( array_intersect( $value, array_keys( self::selectable_taxonomies() ) ) ) );
+	}
+
+	/**
 	 * Sanitize the fallback location: "lat, lng" text → { lat, lng }, or empty.
 	 *
 	 * @since 1.0.0
@@ -55,7 +102,14 @@ class ATCF_Settings_Page {
 	 */
 	public static function sanitize_fallback_location( $value ): array {
 		if ( is_array( $value ) ) {
-			return isset( $value['lat'], $value['lng'] ) ? array( 'lat' => (float) $value['lat'], 'lng' => (float) $value['lng'] ) : array();
+			if ( ! isset( $value['lat'], $value['lng'] ) || ! is_numeric( $value['lat'] ) || ! is_numeric( $value['lng'] )
+				|| ! ATCF_Distance::is_valid_coordinate( (float) $value['lat'], (float) $value['lng'] ) ) {
+				return array();
+			}
+			return array(
+				'lat' => (float) $value['lat'],
+				'lng' => (float) $value['lng'],
+			);
 		}
 		$parts = array_map( 'trim', explode( ',', (string) $value ) );
 		if ( 2 !== count( $parts ) || ! is_numeric( $parts[0] ) || ! is_numeric( $parts[1] )
@@ -67,7 +121,10 @@ class ATCF_Settings_Page {
 			}
 			return array();
 		}
-		return array( 'lat' => (float) $parts[0], 'lng' => (float) $parts[1] );
+		return array(
+			'lat' => (float) $parts[0],
+			'lng' => (float) $parts[1],
+		);
 	}
 
 	/**
@@ -77,24 +134,89 @@ class ATCF_Settings_Page {
 	 */
 	public static function register_settings(): void {
 		// General tab — only these options are processed when the General tab is saved.
-		register_setting( 'atcf_settings_general', 'atcf_enabled_taxonomies',         array( 'type' => 'array',   'default' => array() ) );
-		register_setting( 'atcf_settings_general', 'atcf_distance_units',             array( 'type' => 'string',  'default' => 'miles',  'sanitize_callback' => 'sanitize_key' ) );
-		register_setting( 'atcf_settings_general', 'atcf_location_match_radius',      array( 'type' => 'number',  'default' => 82.0,     'sanitize_callback' => static function( $val ) { $val = (float) $val; return $val >= 0.0 ? $val : 0.0; } ) );
-		register_setting( 'atcf_settings_general', 'atcf_find_terms_radius',          array( 'type' => 'number',  'default' => 50.0,     'sanitize_callback' => static function( $val ) { $val = (float) $val; return $val >= 0.0 ? $val : 0.0; } ) );
-		register_setting( 'atcf_settings_general', 'atcf_location_match_mode',        array( 'type' => 'string',  'default' => 'either', 'sanitize_callback' => 'sanitize_key' ) );
-		register_setting( 'atcf_settings_general', 'atcf_match_require_label_address', array( 'type' => 'boolean', 'default' => false ) );
-		register_setting( 'atcf_settings_general', 'atcf_match_require_label_coords',  array( 'type' => 'boolean', 'default' => false ) );
+		register_setting( 'atcf_settings_general', 'atcf_enabled_taxonomies', array(
+			'type' => 'array',
+			'default' => array(),
+			'sanitize_callback' => array( __CLASS__, 'sanitize_taxonomy_list' ),
+		) );
+		register_setting( 'atcf_settings_general', 'atcf_distance_units', array(
+			'type' => 'string',
+			'default' => 'miles',
+			'sanitize_callback' => static fn( $val ) => self::sanitize_choice( $val, array( 'miles', 'km' ), 'miles' ),
+		) );
+		register_setting( 'atcf_settings_general', 'atcf_location_match_radius', array(
+			'type' => 'number',
+			'default' => 82.0,
+			'sanitize_callback' => static function ( $val ) {
+						$val = (float) $val;
+						return $val >= 0.0 ? $val : 0.0;
+			},
+		) );
+		register_setting( 'atcf_settings_general', 'atcf_find_terms_radius', array(
+			'type' => 'number',
+			'default' => 50.0,
+			'sanitize_callback' => static function ( $val ) {
+							$val = (float) $val;
+							return $val >= 0.0 ? $val : 0.0;
+			},
+		) );
+		register_setting( 'atcf_settings_general', 'atcf_location_match_mode', array(
+			'type' => 'string',
+			'default' => 'either',
+			'sanitize_callback' => static fn( $val ) => self::sanitize_choice( $val, array( 'address', 'coords', 'either', 'both' ), 'either' ),
+		) );
+		register_setting( 'atcf_settings_general', 'atcf_match_require_label_address', array(
+			'type' => 'boolean',
+			'default' => false,
+			'sanitize_callback' => 'rest_sanitize_boolean',
+		) );
+		register_setting( 'atcf_settings_general', 'atcf_match_require_label_coords', array(
+			'type' => 'boolean',
+			'default' => false,
+			'sanitize_callback' => 'rest_sanitize_boolean',
+		) );
 
 		// Advanced tab — only these options are processed when the Advanced tab is saved.
 		// atcf_conflict_address/label/coords are import-form preferences; keep them outside
 		// any settings group so options.php never forces them to false.
-		register_setting( 'atcf_settings_advanced', 'atcf_directions_provider',    array( 'type' => 'string',  'default' => 'google',    'sanitize_callback' => 'sanitize_key' ) );
-		register_setting( 'atcf_settings_advanced', 'atcf_ip_geo_enabled',         array( 'type' => 'boolean', 'default' => true ) );
-		register_setting( 'atcf_settings_advanced', 'atcf_ip_geo_provider',        array( 'type' => 'string',  'default' => 'freeipapi', 'sanitize_callback' => 'sanitize_key' ) );
-		register_setting( 'atcf_settings_advanced', 'atcf_fallback_location',      array( 'type' => 'array',   'default' => array(),     'sanitize_callback' => array( __CLASS__, 'sanitize_fallback_location' ) ) );
-		register_setting( 'atcf_settings_advanced', 'atcf_ip_geo_ttl',             array( 'type' => 'integer', 'default' => 86400,       'sanitize_callback' => static function( $val ) { $val = (int) $val; return $val >= 60 ? $val : 86400; } ) );
-		register_setting( 'atcf_settings_advanced', 'atcf_expose_locations_api',   array( 'type' => 'boolean', 'default' => true ) );
-		register_setting( 'atcf_settings_advanced', 'atcf_delete_on_uninstall',    array( 'type' => 'boolean', 'default' => false ) );
+		register_setting( 'atcf_settings_advanced', 'atcf_directions_provider', array(
+			'type' => 'string',
+			'default' => 'google',
+			'sanitize_callback' => static fn( $val ) => self::sanitize_choice( $val, array( 'google', 'apple', 'waze', 'osm', 'geo' ), 'google' ),
+		) );
+		register_setting( 'atcf_settings_advanced', 'atcf_ip_geo_enabled', array(
+			'type' => 'boolean',
+			'default' => false,
+			'sanitize_callback' => 'rest_sanitize_boolean',
+		) );
+		register_setting( 'atcf_settings_advanced', 'atcf_ip_geo_provider', array(
+			'type' => 'string',
+			'default' => 'freeipapi',
+			'sanitize_callback' => static fn( $val ) => self::sanitize_choice( $val, array( 'freeipapi', 'ipapi', 'ipwho' ), 'freeipapi' ),
+		) );
+		register_setting( 'atcf_settings_advanced', 'atcf_fallback_location', array(
+			'type' => 'array',
+			'default' => array(),
+			'sanitize_callback' => array( __CLASS__, 'sanitize_fallback_location' ),
+		) );
+		register_setting( 'atcf_settings_advanced', 'atcf_ip_geo_ttl', array(
+			'type' => 'integer',
+			'default' => 86400,
+			'sanitize_callback' => static function ( $val ) {
+							$val = (int) $val;
+							return $val >= 60 ? $val : 86400;
+			},
+		) );
+		register_setting( 'atcf_settings_advanced', 'atcf_expose_locations_api', array(
+			'type' => 'boolean',
+			'default' => true,
+			'sanitize_callback' => 'rest_sanitize_boolean',
+		) );
+		register_setting( 'atcf_settings_advanced', 'atcf_delete_on_uninstall', array(
+			'type' => 'boolean',
+			'default' => false,
+			'sanitize_callback' => 'rest_sanitize_boolean',
+		) );
 	}
 
 	// --------------------------------------------------------------------------
@@ -118,6 +240,13 @@ class ATCF_Settings_Page {
 			'postal-codes' => __( 'Postal Codes', 'as-the-crow-flies' ),
 			'advanced'     => __( 'Advanced', 'as-the-crow-flies' ),
 		);
+		// Advanced settings (visitor IP lookups, data deletion) are for administrators only.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			unset( $tabs['advanced'] );
+			if ( 'advanced' === $active_tab ) {
+				$active_tab = 'general';
+			}
+		}
 
 		?>
 		<div class="wrap atcf-settings-page">
@@ -128,7 +257,7 @@ class ATCF_Settings_Page {
 			<nav class="nav-tab-wrapper">
 				<?php foreach ( $tabs as $slug => $label ) : ?>
 					<a href="<?php echo esc_url( add_query_arg( 'tab', $slug, remove_query_arg( array( 'atcf_msg', 'atcf_info' ) ) ) ); ?>"
-					   class="nav-tab <?php echo $active_tab === $slug ? 'nav-tab-active' : ''; ?>">
+						class="nav-tab <?php echo $active_tab === $slug ? 'nav-tab-active' : ''; ?>">
 						<?php echo esc_html( $label ); ?>
 					</a>
 				<?php endforeach; ?>
@@ -158,31 +287,35 @@ class ATCF_Settings_Page {
 	// General tab
 	// --------------------------------------------------------------------------
 
+	/**
+	 * Render the General tab: enabled taxonomies, units and location matching.
+	 *
+	 * @since 1.0.0
+	 */
 	private static function render_tab_general(): void {
-		$enabled_taxonomies    = (array) get_option( 'atcf_enabled_taxonomies', array() );
-		$distance_units = (string) get_option( 'atcf_distance_units', 'miles' );
+		$enabled_taxonomies = ATCF_Options::enabled_taxonomies();
+		$distance_units     = (string) get_option( 'atcf_distance_units', 'miles' );
 		if ( ! in_array( $distance_units, array( 'miles', 'km' ), true ) ) {
 			$distance_units = 'miles';
 		}
-		$location_match_radius  = (float) get_option( 'atcf_location_match_radius', 82.0 );
-		$radius_unit_label      = 'km' === $distance_units
+		$location_match_radius   = (float) get_option( 'atcf_location_match_radius', 82.0 );
+		$radius_unit_label       = 'km' === $distance_units
 			? __( 'meters', 'as-the-crow-flies' )
 			: __( 'feet', 'as-the-crow-flies' );
-		$find_terms_radius      = (float) get_option( 'atcf_find_terms_radius', 50.0 );
+		$find_terms_radius       = (float) get_option( 'atcf_find_terms_radius', 50.0 );
 		$find_terms_radius_label = 'km' === $distance_units
 			? __( 'km', 'as-the-crow-flies' )
 			: __( 'miles', 'as-the-crow-flies' );
-		$location_match_mode = (string) get_option( 'atcf_location_match_mode', 'either' );
+		$location_match_mode     = (string) get_option( 'atcf_location_match_mode', 'either' );
 		if ( ! in_array( $location_match_mode, array( 'address', 'coords', 'either', 'both' ), true ) ) {
 			$location_match_mode = 'either';
 		}
-		$require_label_address       = (bool) get_option( 'atcf_match_require_label_address', false );
-		$require_label_coords        = (bool) get_option( 'atcf_match_require_label_coords', false );
+		$require_label_address = (bool) get_option( 'atcf_match_require_label_address', false );
+		$require_label_coords  = (bool) get_option( 'atcf_match_require_label_coords', false );
 
-		$taxonomies = get_taxonomies( array( 'public' => true, 'show_ui' => true ), 'objects' );
-		unset( $taxonomies['group'] );
+		$taxonomies = self::selectable_taxonomies();
 		?>
-		<form method="post" action="options.php">
+		<form method="post" action="options.php" data-atcf-unsaved-guard>
 			<?php settings_fields( 'atcf_settings_general' ); ?>
 
 			<h2><?php esc_html_e( 'Enabled Taxonomies', 'as-the-crow-flies' ); ?></h2>
@@ -194,9 +327,9 @@ class ATCF_Settings_Page {
 							<?php foreach ( $taxonomies as $slug => $tax_obj ) : ?>
 								<label style="display:block; margin-bottom:4px;">
 									<input type="checkbox"
-									       name="atcf_enabled_taxonomies[]"
-									       value="<?php echo esc_attr( $slug ); ?>"
-									       <?php checked( in_array( $slug, $enabled_taxonomies, true ) ); ?> />
+											name="atcf_enabled_taxonomies[]"
+											value="<?php echo esc_attr( $slug ); ?>"
+											<?php checked( in_array( $slug, $enabled_taxonomies, true ) ); ?> />
 									<?php echo esc_html( $tax_obj->labels->name ); ?>
 									<small class="atcf-taxonomy-slug">(<?php echo esc_html( $slug ); ?>)</small>
 								</label>
@@ -238,22 +371,22 @@ class ATCF_Settings_Page {
 						<fieldset id="atcf-location-match-mode">
 							<label style="display:block;margin-bottom:4px;">
 								<input type="radio" name="atcf_location_match_mode" value="address"
-								       <?php checked( $location_match_mode, 'address' ); ?> />
+										<?php checked( $location_match_mode, 'address' ); ?> />
 								<?php esc_html_e( 'Address (incl. postal code)', 'as-the-crow-flies' ); ?>
 							</label>
 							<label style="display:block;margin-bottom:4px;">
 								<input type="radio" name="atcf_location_match_mode" value="coords"
-								       <?php checked( $location_match_mode, 'coords' ); ?> />
+										<?php checked( $location_match_mode, 'coords' ); ?> />
 								<?php esc_html_e( 'Coordinates', 'as-the-crow-flies' ); ?>
 							</label>
 							<label style="display:block;margin-bottom:4px;">
 								<input type="radio" name="atcf_location_match_mode" value="either"
-								       <?php checked( $location_match_mode, 'either' ); ?> />
+										<?php checked( $location_match_mode, 'either' ); ?> />
 								<?php esc_html_e( 'Address OR Coordinates', 'as-the-crow-flies' ); ?>
 							</label>
 							<label style="display:block;margin-bottom:4px;">
 								<input type="radio" name="atcf_location_match_mode" value="both"
-								       <?php checked( $location_match_mode, 'both' ); ?> />
+										<?php checked( $location_match_mode, 'both' ); ?> />
 								<?php esc_html_e( 'Address AND Coordinates', 'as-the-crow-flies' ); ?>
 							</label>
 						</fieldset>
@@ -262,8 +395,8 @@ class ATCF_Settings_Page {
 							<label>
 								<input type="hidden" name="atcf_match_require_label_address" value="0" />
 							<input type="checkbox" id="atcf_require_label_address"
-							       name="atcf_match_require_label_address"
-							       value="1" <?php checked( $require_label_address ); ?> />
+									name="atcf_match_require_label_address"
+									value="1" <?php checked( $require_label_address ); ?> />
 								<?php esc_html_e( 'Require labels to match when comparing addresses', 'as-the-crow-flies' ); ?>
 							</label>
 						</p>
@@ -271,8 +404,8 @@ class ATCF_Settings_Page {
 							<label>
 								<input type="hidden" name="atcf_match_require_label_coords" value="0" />
 							<input type="checkbox" id="atcf_require_label_coords"
-							       name="atcf_match_require_label_coords"
-							       value="1" <?php checked( $require_label_coords ); ?> />
+									name="atcf_match_require_label_coords"
+									value="1" <?php checked( $require_label_coords ); ?> />
 								<?php esc_html_e( 'Require labels to match when comparing coordinates', 'as-the-crow-flies' ); ?>
 							</label>
 						</p>
@@ -282,8 +415,8 @@ class ATCF_Settings_Page {
 					<th><label for="atcf_location_match_radius"><?php esc_html_e( 'Location match radius', 'as-the-crow-flies' ); ?></label></th>
 					<td>
 						<input type="number" id="atcf_location_match_radius" name="atcf_location_match_radius"
-						       value="<?php echo esc_attr( (string) $location_match_radius ); ?>"
-						       min="0" step="1" class="small-text" />
+								value="<?php echo esc_attr( (string) $location_match_radius ); ?>"
+								min="0" step="1" class="small-text" />
 						<span id="atcf_radius_unit_label"><?php echo esc_html( $radius_unit_label ); ?></span>
 						<p class="description"><?php esc_html_e( 'Two locations whose coordinates fall within this distance of each other will be treated as the same location.', 'as-the-crow-flies' ); ?></p>
 					</td>
@@ -292,17 +425,17 @@ class ATCF_Settings_Page {
 					<th><label for="atcf_find_terms_radius"><?php esc_html_e( 'Find-terms search radius', 'as-the-crow-flies' ); ?></label></th>
 					<td>
 						<input type="number" id="atcf_find_terms_radius" name="atcf_find_terms_radius"
-						       value="<?php echo esc_attr( (string) $find_terms_radius ); ?>"
-						       min="0" step="1" class="small-text" />
+								value="<?php echo esc_attr( (string) $find_terms_radius ); ?>"
+								min="0" step="1" class="small-text" />
 						<span id="atcf_find_terms_radius_unit_label"><?php echo esc_html( $find_terms_radius_label ); ?></span>
-						<p class="description"><?php esc_html_e( 'Maximum distance used by atcf_find_terms_by_location() when searching for matching terms.', 'as-the-crow-flies' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Maximum distance used by ATCF_Locations::find_terms_by_location() when searching for matching terms.', 'as-the-crow-flies' ); ?></p>
 					</td>
 				</tr>
 			</table>
 
 			<?php submit_button(); ?>
 		</form>
-		<script>
+		<?php ob_start(); ?>
 		(function($) {
 			var FT_PER_M = 3.28084;
 			var unitLabels = {
@@ -352,7 +485,7 @@ class ATCF_Settings_Page {
 			$('#atcf_require_label_address, #atcf_require_label_coords').on('change', syncLocationMatchOptions);
 			syncLocationMatchOptions();
 		})(jQuery);
-		</script>
+		<?php self::add_inline_script( 'atcf-settings', ob_get_clean() ); ?>
 		<?php
 	}
 
@@ -360,6 +493,11 @@ class ATCF_Settings_Page {
 	// Postal Codes tab
 	// --------------------------------------------------------------------------
 
+	/**
+	 * Render the Postal Codes tab: US ZIP code data and other countries from GeoNames.
+	 *
+	 * @since 1.0.0
+	 */
 	private static function render_tab_postal_codes(): void {
 		$us_count    = ATCF_Activator::get_centroid_count( 'US' );
 		$us_imported = get_option( 'atcf_us_centroids_imported', '' );
@@ -375,7 +513,12 @@ class ATCF_Settings_Page {
 		<table class="atcf-stats-table">
 			<tr>
 				<th><?php esc_html_e( 'Rows', 'as-the-crow-flies' ); ?></th>
-				<td><?php echo esc_html( number_format_i18n( $us_count ) ); ?></td>
+				<td>
+					<?php echo esc_html( number_format_i18n( $us_count ) ); ?>
+					<?php if ( 0 === $us_count && ATCF_Activator::is_us_centroid_import_pending() ) : ?>
+						— <?php esc_html_e( 'Import pending: the bundled Zip code data is being loaded in the background and will appear within a few minutes.', 'as-the-crow-flies' ); ?>
+					<?php endif; ?>
+				</td>
 			</tr>
 			<?php if ( $us_imported ) : ?>
 			<tr>
@@ -405,11 +548,11 @@ class ATCF_Settings_Page {
 				<p><?php esc_html_e( 'Fetches the Census ZCTA dataset (~33,000 Zip codes) and imports it immediately, or save the original zip file to your computer.', 'as-the-crow-flies' ); ?></p>
 				<div style="display:flex;gap:6px;flex-wrap:wrap;">
 					<a href="<?php echo esc_url( $download_url ); ?>" class="button button-primary"
-					   onclick="return confirm('<?php esc_attr_e( 'Download from census.gov and replace existing US centroid data?', 'as-the-crow-flies' ); ?>')">
+						onclick="return confirm('<?php echo esc_js( __( 'Download from census.gov and replace existing US centroid data?', 'as-the-crow-flies' ) ); ?>')">
 						<?php esc_html_e( 'Download and Install', 'as-the-crow-flies' ); ?>
 					</a>
 					<a href="https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/2020_Gaz_zcta_national.zip"
-					   class="button" target="_blank" rel="noopener">
+						class="button" target="_blank" rel="noopener">
 						<?php esc_html_e( 'Download Only (.zip)', 'as-the-crow-flies' ); ?>
 					</a>
 				</div>
@@ -423,7 +566,7 @@ class ATCF_Settings_Page {
 					<input type="hidden" name="action" value="atcf_upload_zcta" />
 					<input type="file" name="zcta_file" accept=".csv,.txt" required />
 					<button type="submit" class="button"
-					        onclick="return confirm('<?php esc_attr_e( 'Replace US centroid data with the uploaded file?', 'as-the-crow-flies' ); ?>')"><?php esc_html_e( 'Upload', 'as-the-crow-flies' ); ?></button>
+							onclick="return confirm('<?php echo esc_js( __( 'Replace US centroid data with the uploaded file?', 'as-the-crow-flies' ) ); ?>')"><?php esc_html_e( 'Upload', 'as-the-crow-flies' ); ?></button>
 				</form>
 			</div>
 
@@ -431,7 +574,7 @@ class ATCF_Settings_Page {
 				<strong><?php esc_html_e( 'Restore bundled data', 'as-the-crow-flies' ); ?></strong>
 				<p><?php esc_html_e( 'Restores the ~33,000-row Census ZCTA dataset bundled with this plugin version.', 'as-the-crow-flies' ); ?></p>
 				<a href="<?php echo esc_url( $reimport_url ); ?>" class="button"
-				   onclick="return confirm('<?php esc_attr_e( 'Replace US centroid data with the bundled dataset?', 'as-the-crow-flies' ); ?>')">
+					onclick="return confirm('<?php echo esc_js( __( 'Replace US centroid data with the bundled dataset?', 'as-the-crow-flies' ) ); ?>')">
 					<?php esc_html_e( 'Restore', 'as-the-crow-flies' ); ?>
 				</a>
 			</div>
@@ -454,10 +597,17 @@ class ATCF_Settings_Page {
 				</tr>
 			</thead>
 			<tbody>
-			<?php foreach ( $countries as $code => $data ) :
-				$enabled     = ! empty( $data['enabled'] );
-				$toggle_url  = wp_nonce_url( add_query_arg( array( 'action' => 'atcf_toggle_country', 'country' => $code ), admin_url( 'admin-post.php' ) ), 'atcf_toggle_country_' . $code );
-				$delete_url  = wp_nonce_url( add_query_arg( array( 'action' => 'atcf_delete_country', 'country' => $code ), admin_url( 'admin-post.php' ) ), 'atcf_delete_country_' . $code );
+			<?php
+			foreach ( $countries as $code => $data ) :
+				$enabled    = ! empty( $data['enabled'] );
+				$toggle_url = wp_nonce_url( add_query_arg( array(
+					'action' => 'atcf_toggle_country',
+					'country' => $code,
+				), admin_url( 'admin-post.php' ) ), 'atcf_toggle_country_' . $code );
+				$delete_url = wp_nonce_url( add_query_arg( array(
+					'action' => 'atcf_delete_country',
+					'country' => $code,
+				), admin_url( 'admin-post.php' ) ), 'atcf_delete_country_' . $code );
 				?>
 				<tr>
 					<td><?php echo esc_html( $code ); ?></td>
@@ -474,7 +624,7 @@ class ATCF_Settings_Page {
 					</td>
 					<td>
 						<a href="<?php echo esc_url( $delete_url ); ?>"
-						   onclick="return confirm('<?php esc_attr_e( 'Delete centroid data for this country?', 'as-the-crow-flies' ); ?>')">
+							onclick="return confirm('<?php echo esc_js( __( 'Delete centroid data for this country?', 'as-the-crow-flies' ) ); ?>')">
 							<?php esc_html_e( 'Delete', 'as-the-crow-flies' ); ?>
 						</a>
 					</td>
@@ -489,7 +639,7 @@ class ATCF_Settings_Page {
 			<?php
 			printf(
 				/* translators: URL to GeoNames */
-				esc_html__( 'Download a per-country postal code file from %s (free). Enter the corresponding country code and upload the TSV file.', 'as-the-crow-flies' ),
+				esc_html__( 'Download a per-country postal code file from %s (free). Enter the corresponding country code and upload the downloaded .zip file, or the .txt file inside it.', 'as-the-crow-flies' ),
 				'<a href="https://download.geonames.org/export/zip/" target="_blank" rel="noopener">geonames.org</a>'
 			);
 			?>
@@ -506,7 +656,7 @@ class ATCF_Settings_Page {
 					</td>
 				</tr>
 				<tr>
-					<th><label for="atcf_geonames_file"><?php esc_html_e( 'TSV file', 'as-the-crow-flies' ); ?></label></th>
+					<th><label for="atcf_geonames_file"><?php esc_html_e( 'Postal code file', 'as-the-crow-flies' ); ?></label></th>
 					<td>
 						<div class="atcf-inline-form">
 							<input type="file" id="atcf_geonames_file" name="geonames_file" accept=".txt,.tsv,.zip" required />
@@ -523,16 +673,21 @@ class ATCF_Settings_Page {
 	// Advanced tab
 	// --------------------------------------------------------------------------
 
+	/**
+	 * Render the Advanced tab: directions, visitor location, REST API and uninstall.
+	 *
+	 * @since 1.0.0
+	 */
 	private static function render_tab_advanced(): void {
 		$directions_provider  = ATCF_Distance::resolve_provider();
 		$expose_locations_api = (bool) get_option( 'atcf_expose_locations_api', true );
-		$ip_geo_enabled       = (bool) get_option( 'atcf_ip_geo_enabled', true );
+		$ip_geo_enabled       = (bool) get_option( 'atcf_ip_geo_enabled', false );
 		$ip_geo_provider      = (string) get_option( 'atcf_ip_geo_provider', 'freeipapi' );
 		$ip_geo_ttl           = (int) get_option( 'atcf_ip_geo_ttl', 86400 );
 		$fallback_location    = (array) get_option( 'atcf_fallback_location', array() );
 		$fallback_value       = isset( $fallback_location['lat'], $fallback_location['lng'] ) ? $fallback_location['lat'] . ', ' . $fallback_location['lng'] : '';
 		?>
-		<form method="post" action="options.php">
+		<form method="post" action="options.php" data-atcf-unsaved-guard>
 			<?php settings_fields( 'atcf_settings_advanced' ); ?>
 
 			<h2><?php esc_html_e( 'Directions', 'as-the-crow-flies' ); ?></h2>
@@ -674,7 +829,10 @@ class ATCF_Settings_Page {
 		if ( ! current_user_can( 'manage_categories' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
-		ATCF_Activator::reimport_us_centroids();
+		$result = ATCF_Activator::reimport_us_centroids();
+		if ( is_wp_error( $result ) ) {
+			self::redirect_tab( 'postal-codes', 'error', $result->get_error_message() );
+		}
 		self::redirect_tab( 'postal-codes', 'reimported' );
 	}
 
@@ -689,16 +847,13 @@ class ATCF_Settings_Page {
 		if ( ! current_user_can( 'manage_categories' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
-		if ( empty( $_FILES['zcta_file']['tmp_name'] ) || UPLOAD_ERR_OK !== (int) $_FILES['zcta_file']['error'] ) {
-			self::redirect_tab( 'postal-codes', 'error', __( 'No file uploaded.', 'as-the-crow-flies' ) );
-			return;
-		}
-		if ( ! is_uploaded_file( $_FILES['zcta_file']['tmp_name'] ) ) {
+		$zcta_path = ATCF_Admin::get_uploaded_file( 'zcta_file', array( 'csv', 'txt' ) );
+		if ( '' === $zcta_path ) {
 			self::redirect_tab( 'postal-codes', 'error', __( 'Invalid file upload.', 'as-the-crow-flies' ) );
 			return;
 		}
 		$previous = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}atcf_postal_centroids WHERE country = %s", 'US' ) );
-		$result   = ATCF_Activator::import_zcta_file( $_FILES['zcta_file']['tmp_name'] );
+		$result   = ATCF_Activator::import_zcta_file( $zcta_path );
 		if ( is_wp_error( $result ) ) {
 			self::redirect_tab( 'postal-codes', 'error', $result->get_error_message() );
 		} else {
@@ -716,16 +871,14 @@ class ATCF_Settings_Page {
 		if ( ! current_user_can( 'manage_categories' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
-		$country = strtoupper( sanitize_text_field( wp_unslash( $_POST['country'] ?? '' ) ) );
-		if ( empty( $country ) || empty( $_FILES['geonames_file']['tmp_name'] ) || UPLOAD_ERR_OK !== (int) $_FILES['geonames_file']['error'] ) {
+		$country       = strtoupper( sanitize_text_field( wp_unslash( $_POST['country'] ?? '' ) ) );
+		$geonames_path = ATCF_Admin::get_uploaded_file( 'geonames_file', array( 'txt', 'tsv', 'zip' ) );
+		// An ISO 3166-1 alpha-2 code: it names an option and fills a CHAR(2) column.
+		if ( ! preg_match( '/^[A-Z]{2}$/', $country ) || '' === $geonames_path ) {
 			self::redirect_tab( 'postal-codes', 'error', __( 'Country code and file are required.', 'as-the-crow-flies' ) );
 			return;
 		}
-		if ( ! is_uploaded_file( $_FILES['geonames_file']['tmp_name'] ) ) {
-			self::redirect_tab( 'postal-codes', 'error', __( 'Invalid file upload.', 'as-the-crow-flies' ) );
-			return;
-		}
-		$result = ATCF_Activator::import_geonames_file( $country, $_FILES['geonames_file']['tmp_name'] );
+		$result = ATCF_Activator::import_geonames_upload( $country, $geonames_path );
 		if ( is_wp_error( $result ) ) {
 			self::redirect_tab( 'postal-codes', 'error', $result->get_error_message() );
 		} else {
@@ -743,7 +896,7 @@ class ATCF_Settings_Page {
 		if ( ! current_user_can( 'manage_categories' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
-		update_option( 'atcf_us_centroids_enabled', get_option( 'atcf_us_centroids_enabled', 1 ) ? 0 : 1 );
+		ATCF_Options::update_locked( 'atcf_us_centroids_enabled', static fn( $enabled ) => $enabled ? 0 : 1, 1 );
 		self::redirect_tab( 'postal-codes', 'saved' );
 	}
 
@@ -758,11 +911,14 @@ class ATCF_Settings_Page {
 		if ( ! current_user_can( 'manage_categories' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'as-the-crow-flies' ) );
 		}
-		$meta = get_option( 'atcf_country_centroids', array() );
-		if ( isset( $meta[ $country ] ) ) {
+		ATCF_Options::update_locked( 'atcf_country_centroids', static function ( $meta ) use ( $country ): ?array {
+			$meta = (array) $meta;
+			if ( ! isset( $meta[ $country ] ) ) {
+				return null;
+			}
 			$meta[ $country ]['enabled'] = empty( $meta[ $country ]['enabled'] );
-			update_option( 'atcf_country_centroids', $meta );
-		}
+			return $meta;
+		} );
 		self::redirect_tab( 'postal-codes', 'saved' );
 	}
 
@@ -779,9 +935,11 @@ class ATCF_Settings_Page {
 		}
 		global $wpdb;
 		$wpdb->delete( $wpdb->prefix . 'atcf_postal_centroids', array( 'country' => $country ) );
-		$meta = get_option( 'atcf_country_centroids', array() );
-		unset( $meta[ $country ] );
-		update_option( 'atcf_country_centroids', $meta );
+		ATCF_Options::update_locked( 'atcf_country_centroids', static function ( $meta ) use ( $country ): array {
+			$meta = (array) $meta;
+			unset( $meta[ $country ] );
+			return $meta;
+		} );
 		self::redirect_tab( 'postal-codes', 'country_deleted' );
 	}
 
@@ -790,6 +948,14 @@ class ATCF_Settings_Page {
 	// Helpers
 	// --------------------------------------------------------------------------
 
+	/**
+	 * Redirect to a settings tab with a notice, and end the request.
+	 *
+	 * @since 1.0.0
+	 * @param string $tab  Tab slug.
+	 * @param string $msg  Notice code.
+	 * @param string $info Extra notice text.
+	 */
 	private static function redirect_tab( string $tab, string $msg, string $info = '' ): void {
 		$url = add_query_arg( array_filter( array(
 			'page'      => 'as-the-crow-flies',
@@ -816,14 +982,6 @@ class ATCF_Settings_Page {
 				),
 			'geonames_imported' => sprintf( /* translators: %s: row count */ _n( 'GeoNames data imported (%s row).', 'GeoNames data imported (%s rows).', (int) ( explode( ':', $info )[1] ?? $info ), 'as-the-crow-flies' ), esc_html( number_format_i18n( (int) ( explode( ':', $info )[1] ?? $info ) ) ) ),
 			'country_deleted'   => __( 'Country data deleted.', 'as-the-crow-flies' ),
-			'geocoded'          => sprintf(
-				/* translators: 1: locations processed, 2: API failures requeued */
-				__( 'Geocoding complete: %1$s locations processed, %2$s API failure(s) requeued.', 'as-the-crow-flies' ),
-				esc_html( explode( ':', $info )[1] ?? '0' ),
-				esc_html( explode( ':', $info )[0] ?? '0' )
-			),
-			'imported'          => sprintf( /* translators: %s: inserted:updated counts */ __( 'Import complete.', 'as-the-crow-flies' ) ),
-			'requeued'          => sprintf( /* translators: %s: count */ _n( '%s row re-queued for geocoding.', '%s rows re-queued for geocoding.', (int) $info, 'as-the-crow-flies' ), esc_html( number_format_i18n( (int) $info ) ) ),
 			'saved'             => __( 'Settings saved.', 'as-the-crow-flies' ),
 		);
 
@@ -834,19 +992,20 @@ class ATCF_Settings_Page {
 		}
 	}
 
-}
-
-/**
- * Justify the help text on this plugin's admin pages, such as the paragraphs above tables and
- * forms (including those in a table cell directly above a nested table), without splitting words.
- * Other field descriptions in table cells, and notices, are left as they are.
- *
- * @since 1.0.0
- */
-function atcf_admin_justify_help_text() {
-	$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-	if ( in_array( $page, array( 'atcf-locations-global', 'atcf-locations', 'as-the-crow-flies' ), true ) ) {
-		echo '<style>.wrap p:not(td p):not(th p):not(.notice p), .wrap p:has(+ table) { text-align: justify; hyphens: none; }</style>';
+	/**
+	 * Add a page-specific inline script through the script API: registers a source-less
+	 * footer script handle and attaches $js to it. Call it while rendering the screen,
+	 * before the footer scripts are printed.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string   $handle Script handle.
+	 * @param string   $js     JavaScript code, without the script element tags.
+	 * @param string[] $deps   Script dependencies.
+	 */
+	private static function add_inline_script( string $handle, string $js, array $deps = array( 'jquery' ) ): void {
+		wp_register_script( $handle, false, $deps, ATCF_VERSION, array( 'in_footer' => true ) );
+		wp_enqueue_script( $handle );
+		wp_add_inline_script( $handle, $js );
 	}
 }
-add_action( 'admin_head', 'atcf_admin_justify_help_text' );
