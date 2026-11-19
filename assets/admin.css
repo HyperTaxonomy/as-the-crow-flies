@@ -207,6 +207,12 @@
 .atcf-locations-table .column-geocode_status{ width:  99px; }
 .atcf-locations-table .column-actions       { width:  90px; }
 
+/* The fixed columns leave Address only what remains, which is nothing in a narrow
+   window: keep it at least ~140px wide and let the table scroll sideways instead. */
+.atcf-locations-page #col-right .col-wrap { overflow-x: auto; }
+.atcf-locations-table { min-width: 760px; }
+.atcf-global-locations-page .atcf-locations-table { min-width: 900px; }
+
 /* -------------------------------------------------------------------------
    Settings page
 ------------------------------------------------------------------------- */

@@ -43,4 +43,4 @@ window.atcfGeo.initGeoBtn({
 
 `initGeoBtn` handles: browser permission request, Nominatim reverse geocode, populating the input with the detected postal code or city name, icon loading/used/re-enable states, and re-enable-on-edit. Consumers only need to implement `onSuccess` and `onReset` to store/clear their own coordinate state.
 
-HyperTaxonomy's [`[ht_distance_field]`](https://hypertaxonomy.org/hypertaxonomy/user-guide/search-widget.html#ht_distance_field--location-based-distance-filter) shortcode delegates to this API when As the Crow Flies is active.
+HyperTaxonomy's [`[htax_distance_field]`](https://hypertaxonomy.org/hypertaxonomy/user-guide/search-widget.html#htax_distance_field--location-based-distance-filter) shortcode delegates to this API when As the Crow Flies is active.

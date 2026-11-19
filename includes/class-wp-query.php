@@ -30,17 +30,23 @@ class ATCF_WP_Query {
 	 * @since 1.0.0
 	 */
 	public static function register(): void {
-		add_filter( 'pre_get_posts',  array( __CLASS__, 'handle_atcf_query' ), 10, 1 );
-		add_filter( 'posts_orderby',  array( __CLASS__, 'handle_orderby' ), 10, 2 );
-		add_action( 'the_posts',      array( __CLASS__, 'cleanup' ), 10, 2 );
+		add_filter( 'pre_get_posts', array( __CLASS__, 'handle_atcf_query' ), 10, 1 );
+		add_filter( 'posts_orderby', array( __CLASS__, 'handle_orderby' ), 10, 2 );
+		add_action( 'the_posts', array( __CLASS__, 'cleanup' ), 10, 2 );
 	}
 
 	/**
 	 * Detect atcf_query, resolve term IDs, inject tax_query clause.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param WP_Query $query Query object.
 	 */
 	public static function handle_atcf_query( WP_Query $query ): void {
+		// Drop distances left by an earlier query whose object ID PHP has reused: cleanup()
+		// doesn't run for queries that skip the_posts (fields => 'ids').
+		unset( self::$query_distances[ spl_object_id( $query ) ] );
+
 		$atcf_query = $query->get( 'atcf_query' );
 		if ( empty( $atcf_query ) || ! is_array( $atcf_query ) ) {
 			return;
@@ -57,7 +63,7 @@ class ATCF_WP_Query {
 		) );
 
 		$radius = max( 0.1, (float) $aq['radius'] );
-		$unit   = in_array( $aq['unit'], array( 'miles', 'km' ), true ) ? $aq['unit'] : (string) get_option( 'atcf_distance_units', 'miles' );
+		$unit   = ATCF_Distance::valid_unit( $aq['unit'] );
 
 		// Resolve reference point.
 		$lat = $aq['lat'] !== null && $aq['lng'] !== null
@@ -174,6 +180,8 @@ class ATCF_WP_Query {
 	 * Sorts posts by the minimum distance of any of their matched term locations.
 	 * Falls back to post ID if distance data is unavailable.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param string   $orderby Current ORDER BY SQL.
 	 * @param WP_Query $query   Query object.
 	 * @return string Modified ORDER BY SQL.
@@ -188,7 +196,6 @@ class ATCF_WP_Query {
 			return $orderby;
 		}
 
-		// Build a CASE expression: CASE {$wpdb->posts}.ID WHEN id1 THEN dist1 ... END.
 		global $wpdb;
 
 		// Map post IDs to minimum distance via their term assignments.
@@ -225,6 +232,8 @@ class ATCF_WP_Query {
 	/**
 	 * Clean up stored distance data after query completes.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param WP_Post[] $posts Array of post objects.
 	 * @param WP_Query  $query Query object.
 	 * @return WP_Post[]
@@ -241,6 +250,8 @@ class ATCF_WP_Query {
 
 	/**
 	 * Store location distances keyed by term_id for a query.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param WP_Query $query     Query object.
 	 * @param array[]  $locations Location rows with term_id and distance_km.
@@ -264,6 +275,8 @@ class ATCF_WP_Query {
 
 	/**
 	 * Retrieve stored distances for a query.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param WP_Query $query Query object.
 	 * @return float[] term_id => distance_km, sorted ascending.

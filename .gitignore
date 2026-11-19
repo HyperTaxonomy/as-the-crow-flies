@@ -88,3 +88,6 @@ utils/*
 !utils/make-pot.sh
 !utils/make-json.py
 !utils/generate-centroids.py
+
+# Knowledge-graph output (graphify)
+graphify-out/

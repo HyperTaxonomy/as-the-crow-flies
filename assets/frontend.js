@@ -146,33 +146,60 @@
 		var dirUrl     = loc.directions_url || '';
 		var addrParts  = [ loc.address_line, loc.address_line2 ].filter( Boolean );
 		var directions = dirUrl
-			? '<a href="' + esc( dirUrl ) + '" class="atcf-directions" target="_blank" rel="noopener">Directions</a>'
+			? '<a href="' + esc( dirUrl ) + '" class="atcf-directions" target="_blank" rel="noopener">' + esc( i18n.directions ) + '</a>'
 			: '';
 		var linkAttrs = ' class="atcf-directions" target="_blank" rel="noopener">';
 		function linkOpen( url ) {
 			return url ? '<a href="' + esc( url ) + '"' + linkAttrs : '';
 		}
-		return tpl
-			.replace( /\{term_name\}/g,                    esc( loc.term_name || '' ) )
-			.replace( /\{label\}/g,                        esc( loc.label || '' ) )
-			.replace( /\{address_line\}/g,                 esc( loc.address_line || '' ) )
-			.replace( /\{address_line2\}/g,                esc( loc.address_line2 || '' ) )
-			.replace( /\{address\}/g,                      esc( addrParts.join( ', ' ) ) )
-			.replace( /\{city\}/g,                         esc( loc.locality || '' ) )
-			.replace( /\{region\}/g,                       esc( loc.region || '' ) )
-			.replace( /\{state\}/g,                        esc( loc.region || '' ) )
-			.replace( /\{postal_code\}/g,                  esc( loc.postal_code || '' ) )
-			.replace( /\{zip\}/g,                          esc( loc.postal_code || '' ) )
-			.replace( /\{country\}/g,                      esc( loc.country || '' ) )
-			.replace( /\{distance\}/g,                     esc( distStr ) )
-			.replace( /\{directions_url\}/g,               esc( dirUrl ) )
-			.replace( /\{directions\}/g,                   directions )
-			.replace( /\{directions_link_start_google\}/g, linkOpen( loc.directions_url_google || dirUrl ) )
-			.replace( /\{directions_link_start_apple\}/g,  linkOpen( loc.directions_url_apple  || '' ) )
-			.replace( /\{directions_link_start_waze\}/g,   linkOpen( loc.directions_url_waze   || '' ) )
-			.replace( /\{directions_link_start_osm\}/g,    linkOpen( loc.directions_url_osm    || '' ) )
-			.replace( /\{directions_link_start\}/g,        linkOpen( dirUrl ) )
-			.replace( /\{directions_link_end\}/g,          dirUrl ? '</a>' : '' );
+		// One pass over the template, so a value that itself contains "{city}" or "$&" is
+		// inserted as-is rather than substituted again.
+		var values = {
+			term_name:                    esc( loc.term_name || '' ),
+			label:                        esc( loc.label || '' ),
+			address_line:                 esc( loc.address_line || '' ),
+			address_line2:                esc( loc.address_line2 || '' ),
+			address:                      esc( addrParts.join( ', ' ) ),
+			city:                         esc( loc.locality || '' ),
+			region:                       esc( loc.region || '' ),
+			state:                        esc( loc.region || '' ),
+			postal_code:                  esc( loc.postal_code || '' ),
+			zip:                          esc( loc.postal_code || '' ),
+			country:                      esc( loc.country || '' ),
+			distance:                     esc( distStr ),
+			directions_url:               esc( dirUrl ),
+			directions:                   directions,
+			directions_link_start_google: linkOpen( loc.directions_url_google || dirUrl ),
+			directions_link_start_apple:  linkOpen( loc.directions_url_apple  || '' ),
+			directions_link_start_waze:   linkOpen( loc.directions_url_waze   || '' ),
+			directions_link_start_osm:    linkOpen( loc.directions_url_osm    || '' ),
+			directions_link_start:        linkOpen( dirUrl ),
+			directions_link_end:          dirUrl ? '</a>' : ''
+		};
+		return stripUnsafeUrls( tpl.replace( /\{([a-z0-9_]+)\}/g, function ( match, key ) {
+			return Object.prototype.hasOwnProperty.call( values, key ) ? values[ key ] : match;
+		} ) );
+	}
+
+	// Remove href/src attributes whose URL uses a scheme other than http(s), mailto, tel or
+	// geo, such as javascript: put into href="{label}" by location data (the server-side
+	// template output goes through wp_kses() for the same reason).
+	function stripUnsafeUrls( html ) {
+		var tmp = document.createElement( 'template' );
+		tmp.innerHTML = html;
+		Array.prototype.forEach.call( tmp.content.querySelectorAll( '[href], [src]' ), function ( el ) {
+			[ 'href', 'src' ].forEach( function ( attr ) {
+				var value = el.getAttribute( attr );
+				if ( null === value ) {
+					return;
+				}
+				var compact = value.replace( /[\s\u0000-\u001f]/g, '' );
+				if ( /^[a-z][a-z0-9+.-]*:/i.test( compact ) && ! /^(https?|mailto|tel|geo):/i.test( compact ) ) {
+					el.removeAttribute( attr );
+				}
+			} );
+		} );
+		return tmp.innerHTML;
 	}
 
 	function buildLocationHTML( loc, unit, format, tpl ) {
@@ -191,7 +218,7 @@
 			html += '<td>' + ( loc.distance_km !== undefined ? esc( formatDistance( loc.distance_km, unit ) ) : '' ) + '</td>';
 			html += '<td>';
 			if ( loc.directions_url ) {
-				html += '<a href="' + esc( loc.directions_url ) + '" target="_blank" rel="noopener">Directions</a>';
+				html += '<a href="' + esc( loc.directions_url ) + '" target="_blank" rel="noopener">' + esc( i18n.directions ) + '</a>';
 			}
 			html += '</td>';
 		} else {
@@ -214,7 +241,7 @@
 				html += '<span class="atcf-distance">' + esc( formatDistance( loc.distance_km, unit ) ) + '</span>';
 			}
 			if ( loc.directions_url ) {
-				html += ' <a href="' + esc( loc.directions_url ) + '" class="atcf-directions" target="_blank" rel="noopener">Directions</a>';
+				html += ' <a href="' + esc( loc.directions_url ) + '" class="atcf-directions" target="_blank" rel="noopener">' + esc( i18n.directions ) + '</a>';
 			}
 		}
 
@@ -252,7 +279,7 @@
 	}
 
 	// -------------------------------------------------------------------------
-	// Public geo-input API — used by ATCF and by HT's [ht_distance_field]
+	// Public geo-input API — used by ATCF and by HT's [htax_distance_field]
 	// -------------------------------------------------------------------------
 
 	// Visitor location chain, browser side. The server side (CDN headers, IP geolocation,
@@ -463,11 +490,7 @@
 
 		$btn.prop( 'disabled', true );
 
-		if ( ! navigator.geolocation ) {
-			$btn.prop( 'disabled', false );
-			return;
-		}
-
+		// Without browser geolocation, getVisitorLocation() falls back to the server chain.
 		var $results = $wrapper.find( '.atcf-results' );
 		$results.html( '<p class="atcf-loading">' + esc( i18n.locating ) + '</p>' );
 
@@ -657,7 +680,7 @@
 						html += '<span class="atcf-distance">' + esc( formatDistance( loc.distance_km, unit ) ) + '</span>';
 					}
 					if ( loc.directions_url ) {
-						html += ' <a href="' + esc( loc.directions_url ) + '" class="atcf-directions" target="_blank" rel="noopener">Directions</a>';
+						html += ' <a href="' + esc( loc.directions_url ) + '" class="atcf-directions" target="_blank" rel="noopener">' + esc( i18n.directions ) + '</a>';
 					}
 				}
 				html += '</div>';

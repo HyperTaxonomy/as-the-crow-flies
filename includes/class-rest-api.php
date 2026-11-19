@@ -2,7 +2,8 @@
 /**
  * REST API endpoints.
  *
- * GET /wp-json/atcf/v1/locations          — locations within radius
+ * GET /wp-json/atcf/v1/locations           — locations within radius
+ * GET /wp-json/atcf/v1/visitor-location    — the caller's own approximate location
  * GET /wp-json/atcf/v1/nearest-postal-code — reverse-geocode coordinates to postal code
  *
  * @package AsCrowFlies
@@ -109,6 +110,8 @@ class ATCF_REST_API {
 	/**
 	 * GET /atcf/v1/locations
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param WP_REST_Request $request Request object.
 	 * @return WP_REST_Response|WP_Error
 	 */
@@ -162,6 +165,11 @@ class ATCF_REST_API {
 			? ATCF_Distance::get_locations_within_radius( $postal_code, $radius, $unit, $args )
 			: array();
 
+		// Public route: leave out locations of terms in taxonomies that aren't publicly
+		// viewable (unless the caller can manage their terms), and of terms HyperTaxonomy
+		// hides from the caller.
+		$locations = ATCF_Locations::filter_public( $locations );
+
 		// Augment with term names and directions URL.
 		$term_name_cache = array();
 		foreach ( $locations as &$loc ) {
@@ -174,7 +182,7 @@ class ATCF_REST_API {
 
 			$tid = (int) $loc['term_id'];
 			if ( ! isset( $term_name_cache[ $tid ] ) ) {
-				$term = get_term( $tid );
+				$term                    = get_term( $tid );
 				$term_name_cache[ $tid ] = ( $term && ! is_wp_error( $term ) ) ? wp_specialchars_decode( $term->name, ENT_QUOTES ) : '';
 			}
 			$loc['term_name']             = $term_name_cache[ $tid ];
@@ -225,6 +233,8 @@ class ATCF_REST_API {
 	 * regardless of distance. Responds 404 only when no centroids exist for
 	 * that country.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param WP_REST_Request $request Request object.
 	 * @return WP_REST_Response|WP_Error
 	 */
@@ -255,6 +265,12 @@ class ATCF_REST_API {
 	// Argument definitions
 	// --------------------------------------------------------------------------
 
+	/**
+	 * Arguments of the /locations route.
+	 *
+	 * @since 1.0.0
+	 * @return array
+	 */
 	private static function locations_args(): array {
 		return array(
 			'postal_code'        => array(

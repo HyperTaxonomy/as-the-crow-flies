@@ -44,19 +44,15 @@
 	} );
 
 	// -------------------------------------------------------------------------
-	// Clear all locations for a term
-	// -------------------------------------------------------------------------
-
-	// -------------------------------------------------------------------------
 	// Global page: Clear all coords / Delete all locations
 	// -------------------------------------------------------------------------
 
-	function atcfGlAction( action, confirmMsg, ajaxAction, $btn ) {
+	function atcfGlAction( confirmMsg, ajaxAction, $btn ) {
 		if ( ! window.confirm( confirmMsg ) ) { return; }
 		var taxonomy = $btn.data( 'taxonomy' ) || '';
 		var origText = $btn.text();
 		var $status  = $btn.closest( 'div' ).find( '.atcf-gl-action-status' );
-		$btn.prop( 'disabled', true ).text( atcfAdmin.i18n.saving || 'Working…' );
+		$btn.prop( 'disabled', true ).text( atcfAdmin.i18n.saving );
 		$.post( atcfAdmin.ajaxUrl, { action: ajaxAction, taxonomy: taxonomy, nonce: $btn.data( 'nonce' ) } )
 			.done( function ( resp ) {
 				if ( resp.success ) {
@@ -74,22 +70,22 @@
 
 	$( document ).on( 'click', '.atcf-gl-clear-all-coords', function ( e ) {
 		e.preventDefault();
-		atcfGlAction( 'clear', atcfAdmin.confirmGlClearCoords || 'Clear all coordinates?', 'atcf_gl_clear_all_coords', $( this ) );
+		atcfGlAction( atcfAdmin.confirmGlClearCoords, 'atcf_gl_clear_all_coords', $( this ) );
 	} );
 
 	$( document ).on( 'click', '.atcf-gl-delete-all', function ( e ) {
 		e.preventDefault();
-		atcfGlAction( 'delete', atcfAdmin.confirmGlDeleteAll || 'Delete all locations? This cannot be undone.', 'atcf_gl_delete_all', $( this ) );
+		atcfGlAction( atcfAdmin.confirmGlDeleteAll, 'atcf_gl_delete_all', $( this ) );
 	} );
 
 	$( document ).on( 'click', '.atcf-delete-all-locations', function ( e ) {
 		e.preventDefault();
-		if ( ! window.confirm( atcfAdmin.confirmDeleteAll || 'Delete all locations for this term? This cannot be undone.' ) ) {
+		if ( ! window.confirm( atcfAdmin.confirmDeleteAll ) ) {
 			return;
 		}
 		var $btn     = $( this );
 		var origText = $btn.text();
-		$btn.prop( 'disabled', true ).text( atcfAdmin.i18n.deleting || 'Deleting…' );
+		$btn.prop( 'disabled', true ).text( atcfAdmin.i18n.deleting );
 		$.post( atcfAdmin.ajaxUrl, {
 			action:   'atcf_clear_term_locations',
 			nonce:    atcfAdmin.nonce,
@@ -113,7 +109,7 @@
 	$( document ).on( 'click', '.atcf-clear-locations', function ( e ) {
 		e.preventDefault();
 
-		if ( ! window.confirm( atcfAdmin.confirmClearCoords || 'Clear all coordinates for this term?' ) ) {
+		if ( ! window.confirm( atcfAdmin.confirmClearCoords ) ) {
 			return;
 		}
 
@@ -122,7 +118,7 @@
 		var taxonomy = $btn.data( 'taxonomy' );
 		var origText = $btn.text();
 
-		$btn.prop( 'disabled', true ).text( atcfAdmin.i18n.clearingCoords || 'Clearing…' );
+		$btn.prop( 'disabled', true ).text( atcfAdmin.i18n.clearingCoords );
 
 		$.post( atcfAdmin.ajaxUrl, {
 			action:   'atcf_clear_term_coords',
@@ -173,20 +169,7 @@
 			.done( function ( response ) {
 				$result.show();
 				if ( response.success ) {
-					var d    = response.data;
-					var text = 'Imported: ' + ( d.inserted || 0 ) + ' added, '
-						+ ( d.updated || 0 ) + ' updated, '
-						+ ( d.skipped || 0 ) + ' skipped.';
-
-					if ( d.non_us_without_coords > 0 ) {
-						text += ' ' + d.non_us_without_coords
-							+ ' non-US address'
-							+ ( d.non_us_without_coords === 1 ? ' has' : 'es have' )
-							+ ' no coordinates. Export them, add coordinates via'
-							+ ' Geocodio or OpenCage, and re-import with lat/lng filled in.';
-					}
-
-					$result.text( text );
+					$result.text( response.data.message );
 					// Reload page to refresh location count.
 					setTimeout( function () {
 						window.location.reload();
@@ -199,7 +182,7 @@
 				$result.show().addClass( 'error' ).text( atcfAdmin.i18n.error );
 			} )
 			.always( function () {
-				$submit.prop( 'disabled', false ).text( atcfAdmin.i18n.importBtn || 'Import' );
+				$submit.prop( 'disabled', false ).text( atcfAdmin.i18n.import );
 			} );
 	} );
 
@@ -241,22 +224,12 @@
 			$searchForm.prepend( $container );
 			$container.append( $sel );
 
-			// Show or hide the filter to match the Locations column visibility.
-			// The same filter is also output by PHP via restrict_manage_{taxonomy};
-			// both need to stay in sync with Screen Options.
+			// Show or hide the filter to match the Locations column visibility (Screen Options).
 			function syncAtcfFilterVisibility() {
 				var $col = $( '.wp-list-table thead th.column-atcf_locations' );
-				var $phpFilter = $( 'select[name="atcf_has_locations"]' ).not( $sel );
 				var isHidden = $col.length && ( $col.hasClass( 'hidden' ) || $col.css( 'display' ) === 'none' );
-				if ( isHidden ) {
-					$sel.hide();
-					$container.hide();
-					$phpFilter.closest( 'label, span, div' ).addBack().hide();
-				} else {
-					$sel.show();
-					$container.show();
-					$phpFilter.closest( 'label, span, div' ).addBack().show();
-				}
+				$sel.toggle( ! isHidden );
+				$container.toggle( ! isHidden );
 			}
 
 			// Initial sync.
@@ -363,7 +336,7 @@
 
 		if ( $link.data( 'processing' ) ) { return; }
 		$link.data( 'processing', true );
-		$cell.text( atcfAdmin.geocodeLabels.geocoding || 'Geocoding…' );
+		$cell.text( atcfAdmin.geocodeLabels.geocoding );
 
 		$.post( atcfAdmin.ajaxUrl, { action: 'atcf_geocode_location', location_id: id, nonce: nonce } )
 			.done( function ( resp ) {
@@ -372,7 +345,7 @@
 					var raw    = resp.data.geocode_status;
 					var label  = raw !== null
 						? ( atcfAdmin.geocodeLabels[ raw ] || raw )
-						: ( atcfAdmin.geocodeLabels.user_provided || 'User-provided' );
+						: atcfAdmin.geocodeLabels.user_provided;
 					$cell.text( label );
 					if ( resp.data.lat ) {
 						$row.find( '.atcf-col-coords' )
@@ -402,19 +375,19 @@
 		var nonce = $link.data( 'nonce' );
 		var $row  = $( '#atcf-loc-' + id );
 
-		$link.text( atcfAdmin.i18n.saving || 'Clearing…' ).prop( 'disabled', true );
+		$link.text( atcfAdmin.i18n.clearingCoords ).prop( 'disabled', true );
 
 		$.post( atcfAdmin.ajaxUrl, { action: 'atcf_clear_location_coords', location_id: id, nonce: nonce } )
 			.done( function ( resp ) {
 				if ( resp.success ) {
 					$row.find( '.atcf-col-coords' ).html( '—' );
-					$row.find( '.atcf-col-geocode' ).text( atcfAdmin.geocodeLabels.pending || 'Pending' );
+					$row.find( '.atcf-col-geocode' ).text( atcfAdmin.geocodeLabels.pending );
 				} else {
 					alert( ( resp.data && resp.data.message ) || atcfAdmin.i18n.error );
 				}
 			} )
 			.fail( function () { alert( atcfAdmin.i18n.error ); } )
-			.always( function () { $link.text( atcfAdmin.i18n.clearCoords || 'Clear coords' ).prop( 'disabled', false ); } );
+			.always( function () { $link.text( atcfAdmin.i18n.clearCoords ).prop( 'disabled', false ); } );
 	} );
 
 	// -------------------------------------------------------------------------
@@ -428,14 +401,13 @@
 		var taxonomy  = $btn.data( 'taxonomy' );
 		var nonce     = $btn.data( 'nonce' );
 		$btn.prop( 'disabled', true );
-		$status.text( atcfAdmin.i18n.saving || 'Geocoding…' );
+		$status.text( atcfAdmin.geocodeLabels.geocoding );
 
 		$.post( atcfAdmin.ajaxUrl, { action: 'atcf_geocode_term', term_id: term_id, taxonomy: taxonomy, nonce: nonce } )
 			.done( function ( resp ) {
 				if ( resp.success ) {
-					var n = resp.data.processed;
-					$status.text( n > 0 ? n + ' location(s) processed.' : 'No geocodable locations found.' );
-					if ( n > 0 ) { window.location.reload(); }
+					$status.text( resp.data.message );
+					if ( resp.data.processed > 0 ) { window.location.reload(); }
 				} else {
 					$status.text( ( resp.data && resp.data.message ) || atcfAdmin.i18n.error );
 				}
@@ -500,7 +472,7 @@
 		var $status = $row.find( '.atcf-ie-status' );
 
 		$btn.prop( 'disabled', true );
-		$status.text( atcfAdmin.i18n.saving || 'Saving…' );
+		$status.text( atcfAdmin.i18n.saving );
 
 		$.post( atcfAdmin.ajaxUrl, {
 			action:       'atcf_save_location_inline',
@@ -542,7 +514,7 @@
 				$data.find( '.atcf-col-geocode' ).text(
 					d.geocode_status !== null
 						? ( atcfAdmin.geocodeLabels[ d.geocode_status ] || d.geocode_status )
-						: ( atcfAdmin.geocodeLabels.user_provided || 'User-provided' )
+						: atcfAdmin.geocodeLabels.user_provided
 				);
 				// Update Edit link data attributes for next open.
 				$data.find( '.atcf-quick-edit-link' )
@@ -621,6 +593,32 @@
 	$( document ).on( 'change', '.atcf-coords-mode', function () {
 		var $input = $( this ).closest( '.atcf-coords-proximity-row' ).find( '.atcf-coords-radius-input' );
 		$input.prop( 'disabled', $( this ).val() !== 'within' );
+	} );
+
+	// Warn before leaving the page with unsaved changes in a form marked data-atcf-unsaved-guard.
+	// The form's values are compared with those it had when the page finished loading, so
+	// undoing an edit clears the warning. Submitting the form turns the warning off.
+	$( window ).on( 'load', function () {
+		var $forms = $( 'form[data-atcf-unsaved-guard]' );
+		if ( ! $forms.length ) {
+			return;
+		}
+		var baseline   = $forms.map( function () { return $( this ).serialize(); } ).get();
+		var submitting = false;
+		$forms.on( 'submit', function () { submitting = true; } );
+		$( window ).on( 'beforeunload.atcfUnsavedGuard', function ( e ) {
+			if ( submitting ) {
+				return;
+			}
+			var changed = $forms.toArray().some( function ( form, i ) { return $( form ).serialize() !== baseline[ i ]; } );
+			if ( ! changed ) {
+				return;
+			}
+			// Browsers show their own wording; the value only has to be non-empty.
+			e.preventDefault();
+			e.returnValue = true;
+			return true;
+		} );
 	} );
 
 } )( jQuery );

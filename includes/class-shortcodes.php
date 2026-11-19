@@ -26,8 +26,8 @@ class ATCF_Shortcodes {
 	 */
 	public static function register(): void {
 		add_shortcode( 'atcf_locations', static fn( $atts ) => self::render_with_location_note( 'shortcode_locations', $atts ) );
-		add_shortcode( 'atcf_terms',     static fn( $atts ) => self::render_with_location_note( 'shortcode_terms', $atts ) );
-		add_shortcode( 'atcf_nearby',    static fn( $atts ) => self::render_with_location_note( 'shortcode_nearby', $atts ) );
+		add_shortcode( 'atcf_terms', static fn( $atts ) => self::render_with_location_note( 'shortcode_terms', $atts ) );
+		add_shortcode( 'atcf_nearby', static fn( $atts ) => self::render_with_location_note( 'shortcode_nearby', $atts ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend_assets' ) );
 	}
 
@@ -42,9 +42,10 @@ class ATCF_Shortcodes {
 	 */
 	private static function render_with_location_note( string $method, $atts ): string {
 		self::$used_fallback_location = false;
-		$output = (string) self::$method( (array) $atts );
+		$output                       = (string) self::$method( (array) $atts );
 		// Machine-readable output (format="json") stays as-is.
-		if ( self::$used_fallback_location && '' !== $output && 0 !== strpos( $output, '<script' ) ) {
+		$is_json = is_array( $atts ) && isset( $atts['format'] ) && 'json' === strtolower( trim( (string) $atts['format'] ) );
+		if ( self::$used_fallback_location && '' !== $output && ! $is_json ) {
 			$output = '<p class="atcf-location-note" role="status">' . esc_html( self::fallback_note() ) . '</p>' . $output;
 		}
 		return $output;
@@ -134,6 +135,7 @@ class ATCF_Shortcodes {
 				'colLabel'           => __( 'Label', 'as-the-crow-flies' ),
 				'colAddress'         => __( 'Address', 'as-the-crow-flies' ),
 				'colDistance'        => __( 'Distance', 'as-the-crow-flies' ),
+				'directions'         => __( 'Directions', 'as-the-crow-flies' ),
 				'lessThanOne' => __( 'less than a mile away', 'as-the-crow-flies' ),
 				'aboutOne'    => __( 'about a mile away', 'as-the-crow-flies' ),
 				/* translators: %s: distance in miles */
@@ -152,6 +154,8 @@ class ATCF_Shortcodes {
 
 	/**
 	 * Render location rows near a point.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param array $atts Shortcode attributes.
 	 * @return string HTML output.
@@ -178,6 +182,7 @@ class ATCF_Shortcodes {
 			'class'              => '',
 			'directions_provider' => '',
 		), $atts, 'atcf_locations' );
+		$a['format'] = strtolower( trim( (string) $a['format'] ) );
 
 		$use_coords = '' !== $a['lat'] && '' !== $a['lng']
 			&& ATCF_Distance::is_valid_coordinate( (float) $a['lat'], (float) $a['lng'] );
@@ -233,17 +238,33 @@ class ATCF_Shortcodes {
 			$args['lng'] = (float) $a['lng'];
 		}
 
-		$locations = ATCF_Distance::get_locations_within_radius(
+		// Leave out locations of terms the visitor may not see, as the REST route does.
+		$locations = ATCF_Locations::filter_public( ATCF_Distance::get_locations_within_radius(
 			$a['postal_code'],
 			(float) $a['radius'],
 			$a['unit'],
 			$args
-		);
+		) );
 
 		wp_enqueue_style( 'atcf-frontend' );
 
 		if ( 'json' === $a['format'] ) {
-			return '<script type="application/json" class="atcf-locations-data">' . wp_json_encode( $locations ) . '</script>';
+			// Internal normalization columns are left out, as in the REST response.
+			$public_rows = array_map(
+				static function ( array $loc ): array {
+					unset( $loc['address_line_normalized'], $loc['address_line2_normalized'], $loc['geocode_status'] );
+					return $loc;
+				},
+				$locations
+			);
+			// JSON_HEX_TAG / JSON_HEX_AMP keep labels and addresses from closing the element early.
+			return wp_get_inline_script_tag(
+				(string) wp_json_encode( $public_rows, JSON_HEX_TAG | JSON_HEX_AMP ),
+				array(
+					'type' => 'application/json',
+					'class' => 'atcf-locations-data',
+				)
+			);
 		}
 
 		if ( empty( $locations ) ) {
@@ -263,6 +284,8 @@ class ATCF_Shortcodes {
 
 	/**
 	 * Render terms with locations near a point.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param array $atts Shortcode attributes.
 	 * @return string HTML output.
@@ -320,12 +343,12 @@ class ATCF_Shortcodes {
 			$args['lng'] = (float) $a['lng'];
 		}
 
-		$locations = ATCF_Distance::get_locations_within_radius(
+		$locations = ATCF_Locations::filter_public( ATCF_Distance::get_locations_within_radius(
 			$a['postal_code'],
 			(float) $a['radius'],
 			$a['unit'],
 			$args
-		);
+		) );
 
 		if ( empty( $locations ) ) {
 			return '<p class="atcf-no-results">' . esc_html__( 'No results found.', 'as-the-crow-flies' ) . '</p>';
@@ -358,6 +381,8 @@ class ATCF_Shortcodes {
 
 	/**
 	 * Render terms with locations near a reference term's locations.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param array $atts Shortcode attributes.
 	 * @return string HTML output.
@@ -400,7 +425,8 @@ class ATCF_Shortcodes {
 					? get_term( (int) $t )
 					: get_term_by( 'slug', $t, $tax );
 
-				if ( ! $ref_term || is_wp_error( $ref_term ) ) {
+				if ( ! $ref_term || is_wp_error( $ref_term )
+					|| ! ATCF_Locations::is_term_public( $ref_term->term_id, $ref_term->taxonomy ) ) {
 					continue;
 				}
 
@@ -418,11 +444,17 @@ class ATCF_Shortcodes {
 
 				foreach ( $ref_locations as $ref_loc ) {
 					if ( null !== $ref_loc->lat ) {
-						$ref_points[] = array( 'lat' => (float) $ref_loc->lat, 'lng' => (float) $ref_loc->lng );
+						$ref_points[] = array(
+							'lat' => (float) $ref_loc->lat,
+							'lng' => (float) $ref_loc->lng,
+						);
 					} else {
 						$centroid = ATCF_Distance::get_centroid( $ref_loc->postal_code, $ref_loc->country );
 						if ( $centroid ) {
-							$ref_points[] = array( 'lat' => $centroid['lat'], 'lng' => $centroid['lng'] );
+							$ref_points[] = array(
+								'lat' => $centroid['lat'],
+								'lng' => $centroid['lng'],
+							);
 						}
 					}
 				}
@@ -440,12 +472,18 @@ class ATCF_Shortcodes {
 			if ( '' !== $postal_code ) {
 				$centroid = ATCF_Distance::get_centroid( $postal_code, strtoupper( sanitize_text_field( $a['country'] ) ) );
 				if ( $centroid ) {
-					$ref_points[] = array( 'lat' => $centroid['lat'], 'lng' => $centroid['lng'] );
+					$ref_points[] = array(
+						'lat' => $centroid['lat'],
+						'lng' => $centroid['lng'],
+					);
 				}
 			} else {
 				$ip_loc = self::visitor_location();
 				if ( $ip_loc ) {
-					$ref_points[] = array( 'lat' => $ip_loc['lat'], 'lng' => $ip_loc['lng'] );
+					$ref_points[] = array(
+						'lat' => $ip_loc['lat'],
+						'lng' => $ip_loc['lng'],
+					);
 				}
 			}
 		}
@@ -459,12 +497,12 @@ class ATCF_Shortcodes {
 		$loc_map = array();
 
 		foreach ( $ref_points as $point ) {
-			$nearby = ATCF_Distance::get_locations_within_radius( '', (float) $a['radius'], $a['unit'], array(
+			$nearby = ATCF_Locations::filter_public( ATCF_Distance::get_locations_within_radius( '', (float) $a['radius'], $a['unit'], array(
 				'lat'      => $point['lat'],
 				'lng'      => $point['lng'],
 				'taxonomy' => $effective_nearby,
 				'orderby'  => 'distance',
-			) );
+			) ) );
 
 			foreach ( $nearby as $loc ) {
 				$tid = (int) $loc['term_id'];
@@ -505,6 +543,8 @@ class ATCF_Shortcodes {
 	 * Format a city/state/zip line with no comma before the postal code.
 	 * "Portland, OR 97201" — state and zip share the same comma-group.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param array $loc Location row array.
 	 * @return string Formatted city line.
 	 */
@@ -517,15 +557,22 @@ class ATCF_Shortcodes {
 		return $line;
 	}
 
-	private static function sanitize_classes( string $class ): string {
-		$parts = array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', trim( $class ) ) ) );
+	/**
+	 * Space-separated CSS class names from a shortcode or block attribute, each sanitized.
+	 *
+	 * @since 1.0.0
+	 * @param string $classes Class names.
+	 * @return string
+	 */
+	public static function sanitize_classes( string $classes ): string {
+		$parts = array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', trim( $classes ) ) ) );
 		return implode( ' ', $parts );
 	}
 
 	private static function render_locations_list( array $locations, string $unit, string $format = 'ul', string $item_template = '', string $extra_class = '', string $provider = '' ): string {
-		$tag      = 'ol' === $format ? 'ol' : ( 'div' === $format ? 'div' : 'ul' );
-		$item_tag = 'div' === $format ? 'div' : 'li';
-		$css      = 'atcf-locations-list' . ( $extra_class ? ' ' . $extra_class : '' );
+		$tag       = 'ol' === $format ? 'ol' : ( 'div' === $format ? 'div' : 'ul' );
+		$item_tag  = 'div' === $format ? 'div' : 'li';
+		$css       = 'atcf-locations-list' . ( $extra_class ? ' ' . $extra_class : '' );
 		$effective = ATCF_Distance::resolve_provider( $provider );
 
 		$html = '<' . $tag . ' class="' . esc_attr( $css ) . '">';
@@ -572,13 +619,13 @@ class ATCF_Shortcodes {
 	private static function render_locations_table( array $locations, string $unit, string $extra_class = '', string $provider = '' ): string {
 		$css       = 'atcf-locations-table' . ( $extra_class ? ' ' . $extra_class : '' );
 		$effective = ATCF_Distance::resolve_provider( $provider );
-		$html  = '<table class="' . esc_attr( $css ) . '">';
-		$html .= '<thead><tr>';
-		$html .= '<th>' . esc_html__( 'Label', 'as-the-crow-flies' ) . '</th>';
-		$html .= '<th>' . esc_html__( 'Address', 'as-the-crow-flies' ) . '</th>';
-		$html .= '<th>' . esc_html__( 'Distance', 'as-the-crow-flies' ) . '</th>';
-		$html .= '<th></th>';
-		$html .= '</tr></thead><tbody>';
+		$html      = '<table class="' . esc_attr( $css ) . '">';
+		$html     .= '<thead><tr>';
+		$html     .= '<th>' . esc_html__( 'Label', 'as-the-crow-flies' ) . '</th>';
+		$html     .= '<th>' . esc_html__( 'Address', 'as-the-crow-flies' ) . '</th>';
+		$html     .= '<th>' . esc_html__( 'Distance', 'as-the-crow-flies' ) . '</th>';
+		$html     .= '<th></th>';
+		$html     .= '</tr></thead><tbody>';
 
 		foreach ( $locations as $loc ) {
 			$distance  = ATCF_Distance::the_distance( (object) $loc, $unit );
@@ -618,9 +665,9 @@ class ATCF_Shortcodes {
 			}
 		}
 
-		$tag      = 'ol' === $format ? 'ol' : ( 'div' === $format ? 'div' : 'ul' );
-		$item_tag = 'div' === $format ? 'div' : 'li';
-		$css      = 'atcf-terms-list' . ( $extra_class ? ' ' . $extra_class : '' );
+		$tag       = 'ol' === $format ? 'ol' : ( 'div' === $format ? 'div' : 'ul' );
+		$item_tag  = 'div' === $format ? 'div' : 'li';
+		$css       = 'atcf-terms-list' . ( $extra_class ? ' ' . $extra_class : '' );
 		$effective = ATCF_Distance::resolve_provider( $provider );
 
 		_prime_term_caches( array_unique( array_map( 'intval', $term_ids ) ) );
@@ -642,17 +689,22 @@ class ATCF_Shortcodes {
 				$dist_str = ATCF_Distance::the_distance( $fake_loc, $unit );
 			}
 
+			$term_url = get_term_link( $term );
+			$term_url = is_wp_error( $term_url ) ? '' : $term_url;
+
 			$html .= '<' . $item_tag . ' class="atcf-term">';
 			if ( $item_template && isset( $loc_map[ $tid ] ) ) {
 				// Term fields join the nearest location's, so {term_name} and {term_url}
 				// work alongside the location tokens.
 				$merged = array_merge( $loc_map[ $tid ], array(
 					'term_name' => $term->name,
-					'term_url'  => get_term_link( $term ),
+					'term_url'  => $term_url,
 				) );
-				$html .= self::apply_location_template( $item_template, $merged, $unit, $effective );
+				$html  .= self::apply_location_template( $item_template, $merged, $unit, $effective );
+			} elseif ( '' === $term_url ) {
+				$html .= esc_html( $term->name );
 			} else {
-				$html .= '<a href="' . esc_url( get_term_link( $term ) ) . '">' . esc_html( $term->name ) . '</a>';
+				$html .= '<a href="' . esc_url( $term_url ) . '">' . esc_html( $term->name ) . '</a>';
 				if ( $dist_str ) {
 					$html .= ' <span class="atcf-distance">(' . esc_html( $dist_str ) . ')</span>';
 				}
@@ -671,6 +723,8 @@ class ATCF_Shortcodes {
 	 * {directions_url_google}, {directions_url_apple}, {directions_url_waze},
 	 * {directions_url_osm}, {directions}.
 	 *
+	 * @since 1.0.0
+	 *
 	 * @param string $tpl  Template string.
 	 * @param array  $loc  Location row (array or cast from object).
 	 * @param string $unit 'miles' or 'km'.
@@ -680,10 +734,6 @@ class ATCF_Shortcodes {
 		// The geo: scheme is not in WordPress's default allowed protocols, so it
 		// must be whitelisted here or esc_url() strips geo provider links.
 		$geo_protocols = array_merge( wp_allowed_protocols(), array( 'geo' ) );
-
-		// The template comes from a block or shortcode attribute any post author can set:
-		// limit it to post-content HTML. Placeholder values below are escaped on their own.
-		$tpl = wp_kses( $tpl, 'post', $geo_protocols );
 
 		// Auto-close: if a {directions_link_start*} appears without {directions_link_end},
 		// inject {directions_link_end} after the first placeholder that follows each start.
@@ -700,13 +750,16 @@ class ATCF_Shortcodes {
 		$dir_osm    = ATCF_Distance::get_directions_url( $loc_obj, 'osm' );
 		$dir_url    = ATCF_Distance::get_directions_url( $loc_obj, $effective );
 		$addr_parts = array_filter( array( $loc['address_line'] ?? '', $loc['address_line2'] ?? '' ) );
-		$directions    = $dir_url
+		$directions = $dir_url
 			? '<a href="' . esc_url( $dir_url, $geo_protocols ) . '" class="atcf-directions" target="_blank" rel="noopener">' . esc_html__( 'Directions', 'as-the-crow-flies' ) . '</a>'
 			: '';
 
 		$link_open = ' class="atcf-directions" target="_blank" rel="noopener">';
 
-		return strtr( $tpl, array(
+		// The template comes from a block or shortcode attribute any post author can set:
+		// the result is limited to post-content HTML. Run on the substituted output, this
+		// also drops unsafe URLs a placeholder value puts into an attribute (href="{label}").
+		$html = strtr( $tpl, array(
 			'{term_name}'                   => esc_html( $loc['term_name'] ?? '' ),
 			'{term_url}'                    => isset( $loc['term_url'] ) ? esc_url( $loc['term_url'] ) : '',
 			'{label}'                       => esc_html( $loc['label'] ?? '' ),
@@ -726,13 +779,14 @@ class ATCF_Shortcodes {
 			'{directions_url_waze}'         => esc_url( $dir_waze ),
 			'{directions_url_osm}'          => esc_url( $dir_osm ),
 			'{directions}'                  => $directions,
-			'{directions_link_start_google}'=> $dir_google ? '<a href="' . esc_url( $dir_google ) . '"' . $link_open : '',
-			'{directions_link_start_apple}' => $dir_apple  ? '<a href="' . esc_url( $dir_apple  ) . '"' . $link_open : '',
-			'{directions_link_start_waze}'  => $dir_waze   ? '<a href="' . esc_url( $dir_waze   ) . '"' . $link_open : '',
-			'{directions_link_start_osm}'   => $dir_osm    ? '<a href="' . esc_url( $dir_osm    ) . '"' . $link_open : '',
-			'{directions_link_start}'       => $dir_url    ? '<a href="' . esc_url( $dir_url, $geo_protocols ) . '"' . $link_open : '',
+			'{directions_link_start_google}' => $dir_google ? '<a href="' . esc_url( $dir_google ) . '"' . $link_open : '',
+			'{directions_link_start_apple}' => $dir_apple ? '<a href="' . esc_url( $dir_apple  ) . '"' . $link_open : '',
+			'{directions_link_start_waze}'  => $dir_waze ? '<a href="' . esc_url( $dir_waze   ) . '"' . $link_open : '',
+			'{directions_link_start_osm}'   => $dir_osm ? '<a href="' . esc_url( $dir_osm    ) . '"' . $link_open : '',
+			'{directions_link_start}'       => $dir_url ? '<a href="' . esc_url( $dir_url, $geo_protocols ) . '"' . $link_open : '',
 			'{directions_link_end}'         => '</a>',
 		) );
+		return wp_kses( $html, 'post', $geo_protocols );
 	}
 
 	private static function render_posts_for_terms( array $term_ids, array $a ): string {
@@ -772,7 +826,7 @@ class ATCF_Shortcodes {
 		}
 
 		$extra_class = self::sanitize_classes( $a['class'] ?? '' );
-		$html = '<ul class="' . esc_attr( 'atcf-posts-list' . ( $extra_class ? ' ' . $extra_class : '' ) ) . '">';
+		$html        = '<ul class="' . esc_attr( 'atcf-posts-list' . ( $extra_class ? ' ' . $extra_class : '' ) ) . '">';
 		foreach ( $posts as $post ) {
 			$html .= '<li><a href="' . esc_url( get_permalink( $post ) ) . '">' . esc_html( get_the_title( $post ) ) . '</a></li>';
 		}
@@ -782,6 +836,8 @@ class ATCF_Shortcodes {
 
 	/**
 	 * Render an interactive search input form.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param array  $a        Shortcode attributes.
 	 * @param string $type     Shortcode type ('locations' or 'terms').
@@ -795,14 +851,14 @@ class ATCF_Shortcodes {
 		wp_enqueue_style( 'atcf-frontend' );
 		wp_enqueue_script( 'atcf-frontend' );
 
-		$unit        = in_array( $a['unit'], array( 'miles', 'km' ), true ) ? $a['unit'] : (string) get_option( 'atcf_distance_units', 'miles' );
-		$radius      = max( 1, (int) $a['radius'] );
-		$taxonomy    = sanitize_key( $a['taxonomy'] ?? '' );
-		$country     = strtoupper( $a['country'] ?? 'US' );
-		$input_modes       = array_map( 'trim', explode( ',', $input ) );
-		$show_zip          = in_array( 'zip', $input_modes, true );
-		$show_geo          = in_array( 'geolocation', $input_modes, true );
-		$extra_class       = self::sanitize_classes( $a['class'] ?? '' );
+		$unit               = ATCF_Distance::valid_unit( $a['unit'] );
+		$radius             = max( 1, (int) $a['radius'] );
+		$taxonomy           = sanitize_key( $a['taxonomy'] ?? '' );
+		$country            = strtoupper( $a['country'] ?? 'US' );
+		$input_modes        = array_map( 'trim', explode( ',', $input ) );
+		$show_zip           = in_array( 'zip', $input_modes, true );
+		$show_geo           = in_array( 'geolocation', $input_modes, true );
+		$extra_class        = self::sanitize_classes( $a['class'] ?? '' );
 		$effective_provider = ATCF_Distance::resolve_provider( $a['directions_provider'] ?? '' );
 
 		// Coordinate mode: geolocation-only input passes coords directly to REST,
@@ -812,32 +868,39 @@ class ATCF_Shortcodes {
 		ob_start();
 		?>
 		<div class="atcf-finder-form<?php echo $extra_class ? ' ' . esc_attr( $extra_class ) : ''; ?>"
-		     data-directions-provider="<?php echo esc_attr( $effective_provider ); ?>"
-		     data-type="<?php echo esc_attr( $type ); ?>"
-		     data-unit="<?php echo esc_attr( $unit ); ?>"
-		     data-radius="<?php echo esc_attr( $radius ); ?>"
-		     data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"
-		     data-term-ids="<?php echo esc_attr( wp_json_encode( array_values( array_unique( array_map( 'absint', $term_ids ) ) ) ) ); ?>"
-		     data-country="<?php echo esc_attr( $country ); ?>"
-		     data-limit="<?php echo esc_attr( max( 1, (int) ( $a['limit'] ?? 20 ) ) ); ?>"
-		     data-format="<?php echo esc_attr( in_array( $a['format'] ?? 'ul', array( 'ul', 'ol', 'div' ), true ) ? ( $a['format'] ?? 'ul' ) : 'ul' ); ?>"
-		     data-item-template="<?php echo esc_attr( $a['item_template'] ?? '' ); ?>"
-		     data-geo-mode="<?php echo esc_attr( $geo_mode ); ?>">
+			data-directions-provider="<?php echo esc_attr( $effective_provider ); ?>"
+			data-type="<?php echo esc_attr( $type ); ?>"
+			data-unit="<?php echo esc_attr( $unit ); ?>"
+			data-radius="<?php echo esc_attr( $radius ); ?>"
+			data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>"
+			data-term-ids="<?php echo esc_attr( wp_json_encode( array_values( array_unique( array_map( 'absint', $term_ids ) ) ) ) ); ?>"
+			data-country="<?php echo esc_attr( $country ); ?>"
+			data-limit="<?php echo esc_attr( max( 1, (int) ( $a['limit'] ?? 20 ) ) ); ?>"
+			data-format="<?php echo esc_attr( in_array( $a['format'] ?? 'ul', array( 'ul', 'ol', 'div' ), true ) ? ( $a['format'] ?? 'ul' ) : 'ul' ); ?>"
+			data-item-template="<?php echo esc_attr( wp_kses( (string) ( $a['item_template'] ?? '' ), 'post', array_merge( wp_allowed_protocols(), array( 'geo' ) ) ) ); ?>"
+			data-geo-mode="<?php echo esc_attr( $geo_mode ); ?>">
 
 			<div class="atcf-input-row">
 				<?php if ( $show_zip ) : ?>
 					<div class="atcf-postal-wrap">
 						<input type="text"
-						       class="atcf-postal-input"
-						       placeholder="<?php esc_attr_e( 'Enter postal code', 'as-the-crow-flies' ); ?>"
-						       aria-label="<?php esc_attr_e( 'Postal code', 'as-the-crow-flies' ); ?>"
-						       autocomplete="off"
-						       <?php if ( '' !== $prefill ) : ?>value="<?php echo esc_attr( $prefill ); ?>"<?php else : ?>data-atcf-prefill="1"<?php endif; ?> />
+								class="atcf-postal-input"
+								placeholder="<?php esc_attr_e( 'Enter postal code', 'as-the-crow-flies' ); ?>"
+								aria-label="<?php esc_attr_e( 'Postal code', 'as-the-crow-flies' ); ?>"
+								autocomplete="off"
+								<?php
+								if ( '' !== $prefill ) :
+									?>
+									value="<?php echo esc_attr( $prefill ); ?>"
+									<?php
+else :
+	?>
+									data-atcf-prefill="1"<?php endif; ?> />
 						<?php if ( $show_geo ) : ?>
 							<button type="button"
-							        class="atcf-geo-btn"
-							        title="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>"
-							        aria-label="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>">
+									class="atcf-geo-btn"
+									title="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>"
+									aria-label="<?php esc_attr_e( 'Share current location', 'as-the-crow-flies' ); ?>">
 								<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 									<polygon points="3 11 22 2 13 21 11 13 3 11"/>
 								</svg>
@@ -849,7 +912,7 @@ class ATCF_Shortcodes {
 					</button>
 				<?php elseif ( $show_geo ) : ?>
 					<button type="button" class="atcf-use-location button" aria-label="<?php esc_attr_e( 'Find nearby', 'as-the-crow-flies' ); ?>">
-						<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="vertical-align:middle;margin-right:4px">
+						<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="vertical-align:middle;margin-inline-end:4px">
 							<circle cx="7.5" cy="7.5" r="2.75"/>
 							<line x1="7.5" y1="1"    x2="7.5" y2="4.25"/>
 							<line x1="7.5" y1="10.75" x2="7.5" y2="14"/>
@@ -866,6 +929,4 @@ class ATCF_Shortcodes {
 		<?php
 		return ob_get_clean();
 	}
-
-
 }
