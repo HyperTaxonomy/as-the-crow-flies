@@ -27,10 +27,12 @@ Publishing the release runs `.github/workflows/deploy-wporg.yml`, which:
 
 - checks that the tag, the plugin header, `ATCF_VERSION`, the `Stable tag` and the changelog all name the same version, and stops if they don't;
 - builds the plugin with `utils/package.sh`, the one definition of what ships;
-- once the plugin is on WordPress.org, commits the build to SVN `trunk/`, copies it to `tags/x.y.z/`, and publishes the listing assets from `.wordpress-org/` to `assets/`;
+- commits the build to WordPress.org SVN `trunk/`, copies it to `tags/x.y.z/`, and publishes the listing assets from `.wordpress-org/` to `assets/`;
 - attaches the same zip to the GitHub release.
 
-To try a release without publishing it, run the workflow by hand (Actions → Deploy to WordPress.org → Run workflow) with the tag and **Dry run** checked. Deploying to WordPress.org needs the repository secrets `SVN_USERNAME` and `SVN_PASSWORD` (the SVN password generated under Account & Security in the WordPress.org profile); without them, a release only gets the zip attached.
+To try a release without publishing it, run the workflow by hand (Actions → Deploy to WordPress.org → Run workflow) with the tag and **Dry run** checked. The workflow needs the repository secrets `SVN_USERNAME` and `SVN_PASSWORD` (the SVN password generated under Account & Security in the WordPress.org profile).
+
+A change to `readme.txt` or `.wordpress-org/` alone doesn't need a release: run Actions → Update WordPress.org readme and assets → Run workflow, which copies `readme.txt` to SVN `trunk/` and to the stable tag, and `.wordpress-org/` to `assets/`. It runs only while the readme's `Stable tag` names the latest GitHub release.
 
 ## Listing assets
 
@@ -45,4 +47,4 @@ The images on the WordPress.org plugin page live in `.wordpress-org/`. They are 
 | `banner-1544x500.jpg` | Plugin page banner, retina |
 | `screenshot-1.png`, `screenshot-2.png`, ... | Screenshots, numbered to match the `== Screenshots ==` section in `readme.txt` (caption N in the readme corresponds to `screenshot-N.png`) |
 
-Icons, banners, and `screenshot-1.png` … `screenshot-8.png` (matching the readme's eight captions) are in place.
+Icons, banners, and `screenshot-1.png` … `screenshot-9.png` (matching the readme's nine captions) are in place.
