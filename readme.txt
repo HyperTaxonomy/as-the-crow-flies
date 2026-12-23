@@ -48,7 +48,7 @@ As the Crow Flies lets you attach physical locations (addresses and/or coordinat
 * Distance filtering within HyperTaxonomy's PowerSearch and Search Widget
 * Keeps locations when HyperTaxonomy merges or converts terms — on the redirect stubs, or moved or copied to the remaining or new term
 
-**Use cases:**
+**🎯 Use Cases**
 
 * Store locators: find stores that carry specific inventory within 25 miles
 * Product reviews: show an always-up-to-date list of locations
@@ -85,7 +85,7 @@ For all inspector panel settings, see [Shortcodes & Blocks](https://hypertaxonom
 
 == Working with HyperTaxonomy ==
 
-When [HyperTaxonomy](https://hypertaxonomy.org) is active, As the Crow Flies gains: automatic Term Group expansion in shortcodes and blocks (a group ID expands to its member terms at render time), the `near:` proximity operator in PowerSearch and the Search Widget, and keeping locations when HyperTaxonomy merges or converts terms. None of this requires configuration beyond enabling the relevant taxonomies in As the Crow Flies settings.
+When [HyperTaxonomy](https://wordpress.org/plugins/hypertaxonomy/) is active, As the Crow Flies gains: automatic Term Group expansion in shortcodes and blocks (a group ID expands to its member terms at render time), the `near:` proximity operator in PowerSearch and the Search Widget, and keeping locations when HyperTaxonomy merges or converts terms. None of this requires configuration beyond enabling the relevant taxonomies in As the Crow Flies settings.
 
     [atcf_locations group="7" radius="10"]
 
