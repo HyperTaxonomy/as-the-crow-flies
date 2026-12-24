@@ -85,7 +85,7 @@ For all inspector panel settings, see [Shortcodes & Blocks](https://hypertaxonom
 
 == Working with HyperTaxonomy ==
 
-When [HyperTaxonomy](https://wordpress.org/plugins/hypertaxonomy/) is active, As the Crow Flies gains: automatic Term Group expansion in shortcodes and blocks (a group ID expands to its member terms at render time), the `near:` proximity operator in PowerSearch and the Search Widget, and keeping locations when HyperTaxonomy merges or converts terms. None of this requires configuration beyond enabling the relevant taxonomies in As the Crow Flies settings.
+When [HyperTaxonomy](https://wordpress.org/plugins/hypertaxonomy/) is active, Term Groups in As the Crow Flies shortcodes and blocks expand to their member terms (by group ID, at render time), locations are kept when HyperTaxonomy merges or converts terms, and HyperTaxonomy in turn gains the `near:` proximity operator in PowerSearch and distance filtering in the Search Widget. None of this requires configuration beyond enabling the relevant taxonomies in As the Crow Flies settings.
 
     [atcf_locations group="7" radius="10"]
 
