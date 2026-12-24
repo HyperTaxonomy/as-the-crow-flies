@@ -9,6 +9,7 @@ search_enabled: true
 heading_anchors: true
 color_scheme: hypertaxonomy
 aux_links:
+  "WordPress.org": ["https://wordpress.org/plugins/as-the-crow-flies/"]
   "GitHub": ["https://github.com/HyperTaxonomy/as-the-crow-flies"]
   "HyperTaxonomy Suite": ["https://hypertaxonomy.org"]
 aux_links_new_tab: false
